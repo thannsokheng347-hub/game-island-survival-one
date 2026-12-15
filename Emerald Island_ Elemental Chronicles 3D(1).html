@@ -1,0 +1,3220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Emerald Island: Elemental Chronicles 3D</title>
+  <meta name="claude:search" content="A 3D third-person elemental survival and five-chapter story RPG on a sunny low-poly island. Fuse fire, water, earth, wind and thunder, fight easy, medium and hard devils, and uncover the secret of Flowergirl. Green fantasy interface.">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body, html {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Fredoka', 'Inter', sans-serif;
+      background: #0b2919;
+    }
+    #game-canvas {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 1;
+    }
+    .emerald-glass {
+      background: linear-gradient(145deg, rgba(16, 68, 41, 0.88), rgba(8, 42, 25, 0.92));
+      backdrop-filter: blur(12px);
+      border: 2px solid rgba(74, 222, 128, 0.45);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(187, 247, 208, 0.25);
+    }
+    .emerald-btn {
+      background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+      border: 2px solid #86efac;
+      box-shadow: 0 4px 0 #0f5132, 0 8px 16px rgba(0,0,0,0.3);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .emerald-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .emerald-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #0f5132; }
+
+    .amber-btn {
+      background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+      border: 2px solid #fde68a;
+      box-shadow: 0 4px 0 #78350f, 0 8px 16px rgba(0,0,0,0.3);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .amber-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .amber-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #78350f; }
+
+    .danger-btn {
+      background: linear-gradient(180deg, #ef4444 0%, #991b1b 100%);
+      border: 2px solid #fca5a5;
+      box-shadow: 0 4px 0 #7f1d1d, 0 8px 16px rgba(0,0,0,0.3);
+    }
+    .floating-dmg {
+      position: fixed; pointer-events: none; z-index: 60;
+      font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,0.9), 0 0 8px rgba(0,0,0,0.6);
+      animation: floatUp 1.05s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.85); }
+      25% { transform: translate(-50%, -18px) scale(1.15); }
+      100% { opacity: 0; transform: translate(-50%, -62px) scale(0.95); }
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(6, 40, 22, 0.5); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: #22c55e; border-radius: 999px; }
+  </style>
+</head>
+<body>
+
+  <!-- Main 3D WebGL Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Brightness Overlay Filter -->
+  <div id="brightness-overlay" class="fixed inset-0 pointer-events-none z-50 bg-black opacity-0 transition-opacity"></div>
+
+  <!-- Toast Notification Banner (No alert() used!) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[90] flex flex-col items-center gap-2 pointer-events-none w-full max-w-md px-4"></div>
+
+  <!-- ==================== 1. HOME SCREEN (GREEN VIBE) ==================== -->
+  <div id="home-screen" class="fixed inset-0 z-30 flex flex-col justify-between p-4 sm:p-8 pointer-events-none">
+    <!-- Top Header -->
+    <div class="flex flex-wrap items-center justify-between gap-3 pointer-events-auto">
+      <div class="emerald-glass px-5 py-3 rounded-2xl flex items-center gap-3">
+        <span class="text-3xl">🌿</span>
+        <div>
+          <h1 class="text-xl sm:text-3xl font-bold text-emerald-100 tracking-wide drop-shadow">EMERALD ISLAND</h1>
+          <p class="text-xs sm:text-sm text-emerald-300 font-medium">Elemental Survival & 5-Chapter Story RPG</p>
+        </div>
+      </div>
+      <div class="emerald-glass px-4 py-2 rounded-2xl text-emerald-200 text-xs sm:text-sm font-semibold flex items-center gap-3">
+        <span>🗺️ 1000m × 1000m (2000 Steps)</span>
+        <span>⚡ 12 Element Fusions</span>
+      </div>
+    </div>
+
+    <!-- Center-Left Menu Card -->
+    <div class="my-auto max-w-md w-full emerald-glass rounded-3xl p-6 sm:p-8 pointer-events-auto">
+      <div class="mb-5">
+        <span class="inline-block px-3 py-1 rounded-full bg-emerald-500/30 border border-emerald-300/40 text-emerald-200 text-xs font-bold uppercase tracking-wider mb-2">
+          Sunlit Fantasy Adventure
+        </span>
+        <h2 class="text-2xl sm:text-3xl font-bold text-white leading-tight">Begin Your Island Journey</h2>
+        <p class="text-emerald-200/90 text-sm mt-1">Customize your hero, master elemental fusions, uncover Flowergirl's secret, or survive against the Devils.</p>
+      </div>
+
+      <div class="flex flex-col gap-3.5">
+        <button onclick="openSlotsModal()" class="emerald-btn w-full py-3.5 px-6 rounded-2xl text-white font-bold text-lg flex items-center justify-between cursor-pointer">
+          <span class="flex items-center gap-3"><span class="text-2xl">⚔️</span> 1. PLAY GAME</span>
+          <span class="text-xs bg-black/25 px-2.5 py-1 rounded-lg">Story & Survival</span>
+        </button>
+
+        <button onclick="openCharacterEditor()" class="emerald-btn w-full py-3.5 px-6 rounded-2xl text-white font-bold text-lg flex items-center justify-between cursor-pointer">
+          <span class="flex items-center gap-3"><span class="text-2xl">🧥</span> 2. EDIT CHARACTER</span>
+          <span class="text-xs bg-black/25 px-2.5 py-1 rounded-lg">Full Body 3D</span>
+        </button>
+
+        <button onclick="openSettingsModal()" class="emerald-btn w-full py-3.5 px-6 rounded-2xl text-white font-bold text-lg flex items-center justify-between cursor-pointer">
+          <span class="flex items-center gap-3"><span class="text-2xl">⚙️</span> 3. SETTINGS</span>
+          <span class="text-xs bg-black/25 px-2.5 py-1 rounded-lg">Audio • Controls • Display</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Footer Hint -->
+    <div class="flex justify-between items-center text-xs text-emerald-100/90 pointer-events-auto">
+      <div class="emerald-glass px-4 py-2 rounded-xl">
+        💡 Tip: Drag mouse on screen to orbit the 3D Island preview!
+      </div>
+      <div class="emerald-glass px-4 py-2 rounded-xl hidden sm:block">
+        WebGL 3D • Procedural Audio • Mobile & PC Ready
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PLAY MODE & STARTER ELEMENT MODAL ==================== -->
+  <div id="play-mode-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <div class="emerald-glass max-w-xl w-full rounded-3xl p-6 sm:p-7 text-white max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-2xl font-bold text-emerald-200">Choose Game Mode & Starter Element</h2>
+        <button onclick="closeModal('play-mode-modal')" class="w-9 h-9 rounded-xl bg-red-500/80 hover:bg-red-500 font-bold text-white cursor-pointer">✕</button>
+      </div>
+
+      <!-- Mode Selection -->
+      <p class="text-sm text-emerald-200 font-semibold mb-2">1. Select Mode:</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+        <button id="mode-btn-story" onclick="selectGameMode('story')" class="p-4 rounded-2xl border-2 border-emerald-300 bg-emerald-600/50 text-left transition cursor-pointer">
+          <div class="text-xl font-bold flex items-center gap-2">📖 Story Mode</div>
+          <p class="text-xs text-emerald-100 mt-1">5 Chapters with Flowergirl, Fishing, Bomb & Chainsaw Devils, plus open-world freedom!</p>
+        </button>
+        <button id="mode-btn-survival" onclick="selectGameMode('survival')" class="p-4 rounded-2xl border-2 border-emerald-700/60 bg-emerald-950/60 text-left transition cursor-pointer">
+          <div class="text-xl font-bold flex items-center gap-2">🏕️ Survival Mode</div>
+          <p class="text-xs text-emerald-200 mt-1">Pure open-world 1000m×1000m survival, Devil farming, element hunting & upgrades.</p>
+        </button>
+      </div>
+
+      <!-- Starter Element Selection -->
+      <p class="text-sm text-emerald-200 font-semibold mb-2">2. Choose Your Starter Base Element (+50 DMG at Lv.1):</p>
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mb-6" id="starter-elements-grid"></div>
+
+      <button onclick="startNewGame()" class="amber-btn w-full py-3.5 rounded-2xl text-white font-extrabold text-lg tracking-wide cursor-pointer">
+        🚀 ENTER EMERALD ISLAND
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 2. EDIT CHARACTER MODAL (FULL-BODY 3D TURNTABLE) ==================== -->
+  <div id="character-editor-modal" class="fixed inset-0 z-40 hidden flex-col sm:flex-row justify-between p-4 sm:p-6 pointer-events-none">
+    <!-- Left Info Card -->
+    <div class="emerald-glass rounded-3xl p-5 max-w-xs w-full pointer-events-auto self-start">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-xl font-bold text-emerald-100">👤 Character Studio</h2>
+        <button onclick="closeCharacterEditor()" class="px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold cursor-pointer">Done ✓</button>
+      </div>
+      <p class="text-xs text-emerald-200 mb-3">Full-body 3D preview. Drag left/right on screen to rotate your character 360°.</p>
+      <div class="bg-emerald-950/70 rounded-2xl p-3 text-xs text-emerald-200 space-y-1">
+        <div>• Starter Weapon: <span class="text-amber-300 font-bold">Wooden Stick (50 DMG)</span></div>
+        <div>• Base Health: <span class="text-rose-300 font-bold">1000 HP</span></div>
+        <div>• Max Energy: <span class="text-sky-300 font-bold">100 (1/2s regen)</span></div>
+      </div>
+    </div>
+
+    <!-- Right Customization Panel -->
+    <div class="emerald-glass rounded-3xl p-5 max-w-md w-full pointer-events-auto max-h-[60vh] sm:max-h-[90vh] overflow-y-auto mt-auto sm:mt-0">
+      <!-- Gender -->
+      <div class="mb-4">
+        <label class="block text-xs font-bold uppercase tracking-wider text-emerald-300 mb-1.5">Gender / Base Avatar</label>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="gender-boy" onclick="updateCharAppearance('gender', 'boy')" class="py-2.5 px-3 rounded-xl font-bold text-sm border-2 border-emerald-300 bg-emerald-600/60 text-white cursor-pointer">👦 Boy Avatar</button>
+          <button id="gender-girl" onclick="updateCharAppearance('gender', 'girl')" class="py-2.5 px-3 rounded-xl font-bold text-sm border-2 border-emerald-700 bg-emerald-950/60 text-emerald-200 cursor-pointer">👧 Girl Avatar</button>
+        </div>
+      </div>
+
+      <!-- Face & Hair -->
+      <div class="mb-4 bg-emerald-950/50 p-3.5 rounded-2xl border border-emerald-500/20">
+        <label class="block text-xs font-bold uppercase tracking-wider text-emerald-300 mb-2">😊 Edit Face & Hair</label>
+        <div class="space-y-2.5 text-xs text-emerald-100">
+          <div class="flex items-center justify-between">
+            <span>Hair Color</span>
+            <div class="flex gap-1.5" id="hair-colors"></div>
+          </div>
+          <div class="flex items-center justify-between">
+            <span>Eye Color</span>
+            <div class="flex gap-1.5" id="eye-colors"></div>
+          </div>
+          <div class="flex items-center justify-between">
+            <span>Skin Tone</span>
+            <div class="flex gap-1.5" id="skin-colors"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shirt -->
+      <div class="mb-4 bg-emerald-950/50 p-3.5 rounded-2xl border border-emerald-500/20">
+        <label class="block text-xs font-bold uppercase tracking-wider text-emerald-300 mb-2">👕 Edit Shirt / Top</label>
+        <div class="grid grid-cols-2 gap-1.5 mb-2.5 text-xs">
+          <button onclick="updateCharAppearance('shirtStyle', 'jacket')" class="py-1.5 px-2 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-white font-semibold cursor-pointer">Red/White Jacket</button>
+          <button onclick="updateCharAppearance('shirtStyle', 'academy')" class="py-1.5 px-2 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-white font-semibold cursor-pointer">Academy Uniform</button>
+          <button onclick="updateCharAppearance('shirtStyle', 'tunic')" class="py-1.5 px-2 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-white font-semibold cursor-pointer">Forest Tunic</button>
+          <button onclick="updateCharAppearance('shirtStyle', 'armor')" class="py-1.5 px-2 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-white font-semibold cursor-pointer">Hero Vest</button>
+        </div>
+        <div class="flex items-center justify-between text-xs text-emerald-100">
+          <span>Shirt Tint</span>
+          <div class="flex gap-1.5" id="shirt-colors"></div>
+        </div>
+      </div>
+
+      <!-- Pants / Skirt -->
+      <div class="mb-4 bg-emerald-950/50 p-3.5 rounded-2xl border border-emerald-500/20">
+        <label class="block text-xs font-bold uppercase tracking-wider text-emerald-300 mb-2">👖 Edit Pants / Skirt</label>
+        <div class="grid grid-cols-2 gap-1.5 mb-2.5 text-xs">
+          <button onclick="updateCharAppearance('pantStyle', 'cargo')" class="py-1.5 px-2 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-white font-semibold cursor-pointer">Cargo Pants</button>
+          <button onclick="updateCharAppearance('pantStyle', 'skirt')" class="py-1.5 px-2 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-white font-semibold cursor-pointer">Pleated Skirt</button>
+        </div>
+        <div class="flex items-center justify-between text-xs text-emerald-100">
+          <span>Bottom Color</span>
+          <div class="flex gap-1.5" id="pant-colors"></div>
+        </div>
+      </div>
+
+      <!-- Shoes -->
+      <div class="bg-emerald-950/50 p-3.5 rounded-2xl border border-emerald-500/20">
+        <label class="block text-xs font-bold uppercase tracking-wider text-emerald-300 mb-2">👟 Edit Shoes</label>
+        <div class="grid grid-cols-2 gap-1.5 mb-2.5 text-xs">
+          <button onclick="updateCharAppearance('shoeStyle', 'sneakers')" class="py-1.5 px-2 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-white font-semibold cursor-pointer">High-Top Sneakers</button>
+          <button onclick="updateCharAppearance('shoeStyle', 'boots')" class="py-1.5 px-2 rounded-lg bg-emerald-800/80 hover:bg-emerald-700 text-white font-semibold cursor-pointer">Adventurer Boots</button>
+        </div>
+        <div class="flex items-center justify-between text-xs text-emerald-100">
+          <span>Shoe Color</span>
+          <div class="flex gap-1.5" id="shoe-colors"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 3. SETTINGS MODAL ==================== -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <div class="emerald-glass max-w-lg w-full rounded-3xl p-6 text-white max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-5">
+        <h2 class="text-2xl font-bold text-emerald-200">⚙️ Game Settings</h2>
+        <button onclick="closeModal('settings-modal')" class="w-9 h-9 rounded-xl bg-red-500/80 hover:bg-red-500 font-bold text-white cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-4">
+        <!-- Brightness -->
+        <div class="bg-emerald-950/60 p-4 rounded-2xl border border-emerald-500/25">
+          <div class="flex justify-between text-sm font-bold mb-2">
+            <span>☀️ Brightness</span>
+            <span id="brightness-val" class="text-emerald-300">100%</span>
+          </div>
+          <input id="brightness-slider" type="range" min="40" max="140" value="100" oninput="setBrightness(this.value)" class="w-full accent-emerald-400 cursor-pointer" />
+        </div>
+
+        <!-- Sound -->
+        <div class="bg-emerald-950/60 p-4 rounded-2xl border border-emerald-500/25">
+          <div class="flex justify-between items-center text-sm font-bold mb-2">
+            <span>🔊 Sound Effects & Synth Audio</span>
+            <button id="mute-toggle-btn" onclick="toggleMute()" class="px-3 py-1 rounded-lg bg-emerald-600 text-xs font-bold cursor-pointer">Sound: ON</button>
+          </div>
+          <input id="volume-slider" type="range" min="0" max="100" value="75" oninput="setVolume(this.value)" class="w-full accent-emerald-400 cursor-pointer" />
+        </div>
+
+        <!-- Controller Change -->
+        <div class="bg-emerald-950/60 p-4 rounded-2xl border border-emerald-500/25">
+          <div class="text-sm font-bold mb-2">🎮 Controller Mode</div>
+          <div class="grid grid-cols-3 gap-2 text-xs">
+            <button id="ctrl-auto" onclick="setControllerMode('auto')" class="py-2 px-2 rounded-xl border border-emerald-300 bg-emerald-600/60 font-bold cursor-pointer">Auto (Hybrid)</button>
+            <button id="ctrl-pc" onclick="setControllerMode('pc')" class="py-2 px-2 rounded-xl border border-emerald-700 bg-emerald-950/60 font-bold cursor-pointer">Keyboard (WASD)</button>
+            <button id="ctrl-touch" onclick="setControllerMode('touch')" class="py-2 px-2 rounded-xl border border-emerald-700 bg-emerald-950/60 font-bold cursor-pointer">Touch Joystick</button>
+          </div>
+          <p class="text-[11px] text-emerald-300 mt-2">PC: WASD/Arrows move, Space Fly/Jump, J/Click Attack, K Skill 1, L Skill 2, R Ultimate, M Map.</p>
+        </div>
+
+        <!-- Display Screen -->
+        <div class="bg-emerald-950/60 p-4 rounded-2xl border border-emerald-500/25">
+          <div class="text-sm font-bold mb-2">🖥️ Display Screen & Graphics</div>
+          <div class="grid grid-cols-2 gap-2.5 text-xs">
+            <button onclick="toggleFullBodyShowcase()" id="showcase-btn" class="py-2.5 px-3 rounded-xl bg-emerald-700/70 hover:bg-emerald-600 font-bold cursor-pointer">
+              🧍 Full-Body Cam: OFF
+            </button>
+            <button onclick="toggleFullscreen()" class="py-2.5 px-3 rounded-xl bg-emerald-700/70 hover:bg-emerald-600 font-bold cursor-pointer">
+              ⛶ Toggle Fullscreen
+            </button>
+            <button onclick="cycleGraphicsQuality()" id="gfx-quality-btn" class="col-span-2 py-2.5 px-3 rounded-xl bg-emerald-800/80 hover:bg-emerald-700 font-bold cursor-pointer">
+              ✨ Graphics & Shadows: ULTRA (Soft Shadows)
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 4. IN-GAME HUD ==================== -->
+  <div id="game-hud" class="fixed inset-0 z-20 hidden pointer-events-none">
+
+    <!-- TOP-LEFT: Minimap + HP / Energy Bars + Mission Box Under Map -->
+    <div class="fixed top-3 left-3 flex flex-col gap-2 pointer-events-auto max-w-[270px] sm:max-w-[310px]">
+      <div class="flex items-start gap-2.5">
+        <!-- Circular Radar Minimap (Click to Open Full Map) -->
+        <div onclick="openFullMap()" title="Click or press M to open Full 1000m Island Map" class="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 border-amber-300/90 shadow-xl overflow-hidden cursor-pointer bg-emerald-950 shrink-0 group">
+          <canvas id="minimap-canvas" width="120" height="120" class="w-full h-full block"></canvas>
+          <div class="absolute bottom-1 inset-x-0 text-center text-[9px] font-bold text-white bg-black/55 py-0.5 group-hover:bg-emerald-600/80">MAP [M]</div>
+        </div>
+
+        <!-- HP, Energy, Gold & Step Counter -->
+        <div class="emerald-glass rounded-2xl p-2.5 flex-1 text-white shadow-lg">
+          <!-- HP Bar -->
+          <div class="flex justify-between text-[11px] font-bold mb-0.5">
+            <span class="text-rose-300">❤️ HP</span>
+            <span id="hud-hp-text">1000 / 1000</span>
+          </div>
+          <div class="w-full h-2.5 bg-black/50 rounded-full overflow-hidden mb-1.5 border border-white/15">
+            <div id="hud-hp-bar" class="h-full bg-gradient-to-r from-rose-500 to-red-400 transition-all duration-150" style="width: 100%"></div>
+          </div>
+
+          <!-- Energy Bar (100 max, +1 per 2s) -->
+          <div class="flex justify-between text-[11px] font-bold mb-0.5">
+            <span class="text-sky-300">⚡ ENERGY</span>
+            <span id="hud-en-text">100 / 100</span>
+          </div>
+          <div class="w-full h-2 bg-black/50 rounded-full overflow-hidden mb-2 border border-white/15">
+            <div id="hud-en-bar" class="h-full bg-gradient-to-r from-sky-500 to-cyan-300 transition-all duration-150" style="width: 100%"></div>
+          </div>
+
+          <!-- Gold & Steps (2000 steps = 1000m) -->
+          <div class="flex items-center justify-between text-[11px] font-bold text-amber-200">
+            <span>🪙 <span id="hud-gold">100</span>G</span>
+            <span>👣 <span id="hud-steps">0</span> / 2000</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- STORY MISSION BOX UNDER MINIMAP (Accept Story or Hunt Devils Freely) -->
+      <div id="mission-tracker-box" class="emerald-glass rounded-2xl p-3 text-white shadow-lg">
+        <div class="flex items-center justify-between gap-1 mb-1">
+          <span id="mission-chapter-badge" class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-500/30 border border-amber-300/50 text-amber-200">
+            Chapter 1 • Story
+          </span>
+          <span id="mission-dist" class="text-[11px] text-emerald-300 font-bold">0m away</span>
+        </div>
+        <div id="mission-title" class="text-xs sm:text-sm font-bold text-white leading-snug">What Happened on This Island</div>
+        <p id="mission-desc" class="text-[11px] text-emerald-200 mt-0.5 leading-tight">Walk to the Cabin Story Beacon or hunt Devils freely.</p>
+
+        <!-- Accept Story / Free Hunt Toggle Buttons -->
+        <div id="mission-choice-btns" class="grid grid-cols-2 gap-1.5 mt-2">
+          <button onclick="acceptCurrentStoryMission()" class="emerald-btn py-1.5 px-2 rounded-xl text-[11px] font-bold text-white cursor-pointer">
+            📖 Accept Story
+          </button>
+          <button onclick="declineStoryForFreeHunt()" class="py-1.5 px-2 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-400/40 text-[11px] font-bold text-emerald-200 cursor-pointer">
+            ⚔️ Free Hunt
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOP-RIGHT: Quick Menu Buttons (Elements, Shop, Settings, Home) -->
+    <div class="fixed top-3 right-3 flex flex-wrap justify-end gap-2 pointer-events-auto">
+      <button onclick="openElementsModal()" class="emerald-glass hover:brightness-110 px-3 py-2 rounded-2xl text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer">
+        <span>🔮</span> <span class="hidden sm:inline">Elements</span>
+        <span id="hud-active-el-badge" class="px-1.5 py-0.5 rounded-md bg-emerald-500/40 text-emerald-200 text-[11px]">Fire Lv.1</span>
+      </button>
+
+      <button onclick="openShopModal()" class="emerald-glass hover:brightness-110 px-3 py-2 rounded-2xl text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 cursor-pointer">
+        <span>🏪</span> <span class="hidden sm:inline">Shop</span>
+      </button>
+
+      <button onclick="openSettingsModal()" class="emerald-glass hover:brightness-110 px-3 py-2 rounded-2xl text-white text-xs sm:text-sm font-bold cursor-pointer">
+        ⚙️
+      </button>
+
+      <button onclick="returnToHome()" class="emerald-glass hover:brightness-110 px-3 py-2 rounded-2xl text-white text-xs sm:text-sm font-bold cursor-pointer" title="Return to Home">
+        🏠
+      </button>
+    </div>
+
+    <!-- TOP-CENTER: Boss Health Bar (Shown during Boss fights like Hard Devil, Chainsaw, Bomb Devil / Flowergirl) -->
+    <div id="boss-hud" class="fixed top-20 left-1/2 -translate-x-1/2 w-full max-w-md px-4 hidden pointer-events-none">
+      <div class="emerald-glass rounded-2xl p-3 border-2 border-red-400/70">
+        <div class="flex justify-between items-center text-xs font-extrabold text-rose-200 mb-1">
+          <span id="boss-name">👹 BOMB DEVIL (FLOWERGIRL)</span>
+          <span id="boss-hp-text">50000 / 50000</span>
+        </div>
+        <div class="w-full h-3 bg-black/60 rounded-full overflow-hidden border border-red-300/40">
+          <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-red-600 via-orange-500 to-amber-400 transition-all duration-150" style="width: 100%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ELEMENTAL PASSIVE QUICK ACTION BAR (Bottom Center) -->
+    <div id="passive-bar" class="fixed bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2 pointer-events-auto">
+      <button id="btn-passive-fly" onclick="toggleFlight()" class="hidden emerald-glass px-3.5 py-2 rounded-2xl text-xs font-bold text-sky-200 border border-sky-300/60 cursor-pointer">
+        🪽 Fly: OFF
+      </button>
+      <button id="btn-passive-invis" onclick="toggleInvisibility()" class="hidden emerald-glass px-3.5 py-2 rounded-2xl text-xs font-bold text-cyan-200 border border-cyan-300/60 cursor-pointer">
+        💧 Invisible: OFF
+      </button>
+      <button id="btn-fish-action" onclick="startFishingMinigame()" class="hidden amber-btn px-4 py-2 rounded-2xl text-xs font-bold text-white cursor-pointer">
+        🎣 Fish With Flowergirl
+      </button>
+    </div>
+
+    <!-- BOTTOM-LEFT: Virtual Touch Joystick -->
+    <div id="touch-joystick-zone" class="fixed bottom-5 left-5 w-32 h-32 rounded-full bg-emerald-950/45 border-2 border-emerald-300/40 backdrop-blur-sm pointer-events-auto touch-none flex items-center justify-center">
+      <div id="touch-joystick-knob" class="w-14 h-14 rounded-full bg-gradient-to-b from-emerald-300 to-emerald-600 border-2 border-white shadow-lg pointer-events-none"></div>
+    </div>
+
+    <!-- BOTTOM-RIGHT: Combat & Elemental Skill Buttons (Dynamic 1 or 2 Skill Buttons + 1 Ultimate Button) -->
+    <div class="fixed bottom-5 right-5 flex flex-col items-end gap-2.5 pointer-events-auto">
+      <div class="flex items-end gap-2.5">
+        <!-- Skill 1 Button -->
+        <button id="btn-skill-1" onclick="triggerSkill(0)" class="relative w-16 h-16 rounded-2xl bg-gradient-to-b from-sky-400 to-blue-700 border-2 border-sky-200 shadow-lg flex flex-col items-center justify-center text-white font-bold cursor-pointer active:scale-95">
+          <span class="text-xl" id="skill1-icon">🔥</span>
+          <span class="text-[10px]">SKILL 1</span>
+          <span id="skill1-cd" class="absolute inset-0 rounded-2xl bg-black/75 hidden items-center justify-center text-xs font-extrabold text-amber-300"></span>
+        </button>
+
+        <!-- Skill 2 Button (Shown automatically when player has 2+ elements) -->
+        <button id="btn-skill-2" onclick="triggerSkill(1)" class="hidden relative w-16 h-16 rounded-2xl bg-gradient-to-b from-purple-400 to-indigo-700 border-2 border-purple-200 shadow-lg flex-col items-center justify-center text-white font-bold cursor-pointer active:scale-95">
+          <span class="text-xl" id="skill2-icon">💧</span>
+          <span class="text-[10px]">SKILL 2</span>
+          <span id="skill2-cd" class="absolute inset-0 rounded-2xl bg-black/75 hidden items-center justify-center text-xs font-extrabold text-amber-300"></span>
+        </button>
+
+        <!-- Single Ultimate Button (Always 1 Ultimate button) -->
+        <button id="btn-ultimate" onclick="triggerUltimate()" class="relative w-18 h-18 p-2 rounded-2xl bg-gradient-to-b from-amber-400 to-red-600 border-2 border-yellow-200 shadow-xl flex flex-col items-center justify-center text-white font-extrabold cursor-pointer active:scale-95">
+          <span class="text-2xl" id="ult-icon">💥</span>
+          <span class="text-[10px]">ULTIMATE</span>
+          <span id="ult-cd" class="absolute inset-0 rounded-2xl bg-black/75 hidden items-center justify-center text-xs font-extrabold text-amber-300"></span>
+        </button>
+      </div>
+
+      <!-- Primary Basic Attack Button -->
+      <button id="btn-basic-attack" onclick="triggerBasicAttack()" class="w-24 h-20 rounded-3xl emerald-btn flex flex-col items-center justify-center text-white font-extrabold cursor-pointer">
+        <span class="text-3xl" id="weapon-icon">🪵</span>
+        <span class="text-xs tracking-wide">ATTACK</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== ELEMENT FUSION & UPGRADE MODAL ==================== -->
+  <div id="elements-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="emerald-glass max-w-3xl w-full rounded-3xl p-6 text-white max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-4">
+        <div>
+          <h2 class="text-2xl font-bold text-emerald-200">🔮 Elemental Grimoire & Fusions</h2>
+          <p class="text-xs text-emerald-300">Auto-combines unlocked elements or lets you choose your active fusion! Max Level 5 (+25 DMG & -0.5s CD per level).</p>
+        </div>
+        <button onclick="closeModal('elements-modal')" class="w-9 h-9 rounded-xl bg-red-500/80 font-bold text-white cursor-pointer">✕</button>
+      </div>
+
+      <!-- Active Loadout & Passives Summary -->
+      <div class="bg-emerald-950/70 rounded-2xl p-4 mb-4 border border-emerald-400/30 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="text-xs text-emerald-300 uppercase font-bold">Active Element Loadout</div>
+          <div id="active-fusion-display" class="text-lg font-extrabold text-amber-300">Fire (Lv.1 • +50 DMG)</div>
+          <div id="active-passives-display" class="text-xs text-emerald-200 mt-0.5">Passives: 🔥 Bonus Attack Damage</div>
+        </div>
+        <div class="text-right text-xs">
+          <div>Basic Attack: <span id="stat-basic-dmg" class="font-bold text-white">100</span></div>
+          <div>Skill (3x): <span id="stat-skill-dmg" class="font-bold text-sky-300">300</span></div>
+          <div>Ultimate (10x): <span id="stat-ult-dmg" class="font-bold text-amber-300">1000</span></div>
+        </div>
+      </div>
+
+      <!-- Unlocked Base Elements (Upgrade up to Lv.5) -->
+      <h3 class="text-sm font-bold text-emerald-200 mb-2">Base Elements (Upgrade with Gold • Max Lv.5):</h3>
+      <div id="base-elements-list" class="grid grid-cols-1 sm:grid-cols-5 gap-2.5 mb-5"></div>
+
+      <!-- Elemental Fusion Recipes -->
+      <h3 class="text-sm font-bold text-emerald-200 mb-2">Element Combinations (Select Any Unlocked Fusion):</h3>
+      <div id="fusion-recipes-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+    </div>
+  </div>
+
+  <!-- ==================== ISLAND SHOP MODAL ==================== -->
+  <div id="shop-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="emerald-glass max-w-2xl w-full rounded-3xl p-6 text-white max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center mb-4">
+        <div>
+          <h2 class="text-2xl font-bold text-amber-300">🏪 Emerald Outpost Shop</h2>
+          <p class="text-xs text-emerald-200">Your Gold: <span id="shop-gold-display" class="font-extrabold text-amber-300">100G</span></p>
+        </div>
+        <button onclick="closeModal('shop-modal')" class="w-9 h-9 rounded-xl bg-red-500/80 font-bold text-white cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <h3 class="text-sm font-bold text-emerald-300 mb-2">⚔️ Weapons (Increases Basic, Skill & Ultimate DMG)</h3>
+          <div id="shop-weapons-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-emerald-300 mb-2">🛡️ Armor (+100 HP, +500 HP, +1000 HP)</h3>
+          <div id="shop-armor-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-emerald-300 mb-2">🍖 Survival Food (Restores HP & Energy)</h3>
+          <div id="shop-food-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FULL 1000m x 1000m MAP MODAL ==================== -->
+  <div id="fullmap-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="emerald-glass max-w-xl w-full rounded-3xl p-5 text-white">
+      <div class="flex justify-between items-center mb-3">
+        <div>
+          <h2 class="text-xl font-bold text-emerald-200">🗺️ Emerald Island Full Map (1000m × 1000m)</h2>
+          <p class="text-xs text-emerald-300" id="fullmap-coords">Position: (0m, 0m) • 0 / 2000 Steps</p>
+        </div>
+        <button onclick="closeModal('fullmap-modal')" class="w-9 h-9 rounded-xl bg-red-500/80 font-bold text-white cursor-pointer">✕</button>
+      </div>
+      <div class="relative w-full aspect-square max-h-[62vh] mx-auto rounded-2xl overflow-hidden border-2 border-emerald-400/50 bg-emerald-950">
+        <canvas id="fullmap-canvas" width="512" height="512" class="w-full h-full block"></canvas>
+      </div>
+      <div class="flex flex-wrap justify-center gap-3 mt-3 text-[11px] text-emerald-100">
+        <span>🟢 You</span>
+        <span>⭐ Story Mission</span>
+        <span>🌸 Flowergirl</span>
+        <span>🏪 Cabin Shop</span>
+        <span>🎣 Fishing Pier</span>
+        <span>👿 Easy/Med/Hard Devils</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== STORY DIALOGUE & CHAPTER ENDING MODAL ==================== -->
+  <div id="story-dialogue-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs p-4">
+    <div class="emerald-glass max-w-2xl w-full rounded-3xl p-6 text-white border-2 border-amber-300/70 shadow-2xl">
+      <div class="flex items-center gap-3 mb-3">
+        <div id="dialogue-avatar-icon" class="w-12 h-12 rounded-2xl bg-emerald-700/80 border border-emerald-300 flex items-center justify-center text-2xl shrink-0">🌸</div>
+        <div>
+          <div id="dialogue-chapter-label" class="text-xs font-bold uppercase text-amber-300">Chapter 1</div>
+          <h3 id="dialogue-speaker" class="text-lg font-extrabold text-white">Island Guide</h3>
+        </div>
+      </div>
+      <p id="dialogue-text" class="text-sm sm:text-base text-emerald-100 leading-relaxed mb-5 min-h-[64px]"></p>
+      <div id="dialogue-actions" class="flex flex-wrap justify-end gap-2.5"></div>
+    </div>
+  </div>
+
+  <!-- ==================== CHAPTER 3 FISHING MINIGAME MODAL ==================== -->
+  <div id="fishing-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <div class="emerald-glass max-w-md w-full rounded-3xl p-6 text-white text-center">
+      <h3 class="text-2xl font-bold text-sky-300 mb-1">🎣 River Fishing With Flowergirl</h3>
+      <p class="text-xs text-emerald-200 mb-4">Tap "REEL IN!" when the bobber enters the green sweet spot!</p>
+      <div class="relative w-full h-8 bg-slate-900 rounded-full overflow-hidden border-2 border-sky-300/50 mb-4">
+        <div class="absolute inset-y-0 left-[38%] w-[24%] bg-emerald-500/70 border-x-2 border-emerald-200"></div>
+        <div id="fish-cursor" class="absolute top-0 bottom-0 w-3 bg-amber-400 rounded-full shadow-md" style="left: 10%"></div>
+      </div>
+      <div class="flex justify-center gap-3">
+        <button onclick="attemptCatchFish()" class="amber-btn px-6 py-2.5 rounded-2xl font-extrabold text-white cursor-pointer">🐟 REEL IN!</button>
+        <button onclick="closeModal('fishing-modal')" class="px-4 py-2.5 rounded-2xl bg-slate-700 font-bold text-sm cursor-pointer">Close</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/**
+ * ============================================================================
+ * EMERALD ISLAND: ELEMENTAL CHRONICLES 3D
+ * Complete 3D Survival & 5-Chapter Story Action RPG in Three.js
+ * ============================================================================
+ */
+
+// -------------------- 1. WEB AUDIO PROCEDURAL SOUND ENGINE --------------------
+const SoundEngine = {
+  ctx: null,
+  volume: 0.75,
+  muted: false,
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  playTone(freq, type = 'sine', duration = 0.15, slideTo = null, gainMult = 0.25) {
+    if (this.muted || this.volume <= 0) return;
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+    gain.gain.setValueAtTime(this.volume * gainMult, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  },
+  playClick() { this.playTone(580, 'triangle', 0.08, 820, 0.18); },
+  playSwing() { this.playTone(260, 'sawtooth', 0.16, 95, 0.22); },
+  playHit() { this.playTone(140, 'square', 0.18, 45, 0.3); },
+  playSkill() {
+    this.playTone(440, 'sine', 0.35, 880, 0.28);
+    setTimeout(() => this.playTone(660, 'triangle', 0.3, 1100, 0.22), 70);
+  },
+  playUltimate() {
+    this.playTone(180, 'sawtooth', 0.6, 55, 0.35);
+    this.playTone(520, 'sine', 0.55, 1040, 0.28);
+  },
+  playPickup() {
+    this.playTone(523.25, 'sine', 0.12, 659.25, 0.22);
+    setTimeout(() => this.playTone(783.99, 'sine', 0.2, 1046.5, 0.22), 90);
+  },
+  playStep() { this.playTone(110 + Math.random() * 25, 'triangle', 0.05, 60, 0.06); }
+};
+
+function setBrightness(val) {
+  document.getElementById('brightness-val').textContent = val + '%';
+  const overlay = document.getElementById('brightness-overlay');
+  if (val < 100) {
+    overlay.style.backgroundColor = '#000000';
+    overlay.style.opacity = ((100 - val) / 100) * 0.75;
+  } else {
+    overlay.style.backgroundColor = '#ffffff';
+    overlay.style.opacity = ((val - 100) / 100) * 0.35;
+  }
+}
+function setVolume(val) {
+  SoundEngine.volume = val / 100;
+  SoundEngine.applyAmbient();
+  SoundEngine.playClick();
+}
+function toggleMute() {
+  SoundEngine.muted = !SoundEngine.muted;
+  SoundEngine.applyAmbient();
+  document.getElementById('mute-toggle-btn').textContent = SoundEngine.muted ? 'Sound: OFF' : 'Sound: ON';
+  if (!SoundEngine.muted) SoundEngine.playClick();
+}
+
+// -------------------- 2. ELEMENT SYSTEM & FUSION DEFINITIONS --------------------
+const BASE_ELEMENTS = {
+  fire:    { id: 'fire',    name: 'Fire',    icon: '🔥', color: 0xff5722, hex: '#ff5722', passive: 'Bonus Attack Damage (+30%)' },
+  water:   { id: 'water',   name: 'Water',   icon: '💧', color: 0x0ea5e9, hex: '#0ea5e9', passive: 'Water Invisibility Stealth' },
+  earth:   { id: 'earth',   name: 'Earth',   icon: '🪨', color: 0x84cc16, hex: '#84cc16', passive: 'Strong Tank Defense (-35% DMG)' },
+  wind:    { id: 'wind',    name: 'Wind',    icon: '🌪️', color: 0x2dd4bf, hex: '#2dd4bf', passive: 'Sky Flight Ability' },
+  thunder: { id: 'thunder', name: 'Thunder', icon: '⚡', color: 0xfacc15, hex: '#facc15', passive: 'Lightning Speed (+45% Move)' }
+};
+
+const FUSION_ELEMENTS = [
+  { id: 'cloud',    name: 'Cloud',    icon: '☁️', req: ['fire', 'water'], color: 0xe0f2fe, desc: 'Fire + Water • Grants Sky Flight & Mist Burst' },
+  { id: 'lava',     name: 'Lava',     icon: '🌋', req: ['fire', 'earth'], color: 0xea580c, desc: 'Fire + Earth • Molten Eruption & Heavy Armor' },
+  { id: 'ice',      name: 'Ice',      icon: '❄️', req: ['water', 'wind'], color: 0x7dd3fc, desc: 'Water + Wind • Glacial Storm & Stealth' },
+  { id: 'sand',     name: 'Sand',     icon: '🏜️', req: ['earth', 'wind'], color: 0xfde047, desc: 'Earth + Wind • Desert Cyclone & Flight' },
+  { id: 'light',    name: 'Light',    icon: '✨', req: ['thunder', 'wind'], color: 0xfef9c3, desc: 'Thunder + Wind • Photon Dash & Flight' },
+  { id: 'sound',    name: 'Sound',    icon: '🔊', req: ['earth', 'thunder'], color: 0xa855f7, desc: 'Earth + Thunder • Sonic Shockwave & Speed' },
+  { id: 'glass',    name: 'Glass',    icon: '🪞', req: ['earth', 'wind', 'fire'], color: 0xcbd5e1, desc: 'Sand + Fire • Prism Laser Refraction' },
+  { id: 'magnetic', name: 'Magnetic', icon: '🧲', req: ['thunder', 'water', 'earth'], color: 0x6366f1, desc: 'Thunder + Water + Earth • Gravity Pull' },
+  { id: 'stone',    name: 'Stone',    icon: '🗿', req: ['earth', 'water', 'wind'], color: 0x78716c, desc: 'Earth + Water + Wind • Gaia Bastion' },
+  { id: 'emerald',  name: 'Emerald',  icon: '💎', req: ['fire', 'water', 'earth', 'wind'], color: 0x10b981, desc: 'Fire+Water+Earth+Wind • Emerald Overdrive' },
+  { id: 'sun',      name: 'Sun',      icon: '☀️', req: ['fire', 'earth', 'wind', 'thunder'], color: 0xf59e0b, desc: 'Fire+Earth+Wind+Thunder • Solar Nova' },
+  { id: 'natural',  name: 'Natural',  icon: '🌿', req: ['fire', 'water', 'earth', 'wind', 'thunder'], color: 0x22c55e, desc: 'All 5 Elements • Supreme Harmony of Nature' }
+];
+
+// -------------------- 3. SHOP ITEMS & GAME STATE --------------------
+const SHOP_WEAPONS = [
+  { id: 'stick',  name: 'Wooden Stick',   icon: '🪵', dmg: 50,  price: 0 },
+  { id: 'sword',  name: 'Iron Sword',     icon: '🗡️', dmg: 120, price: 150 },
+  { id: 'spear',  name: 'Hunter Spear',   icon: '🔱', dmg: 200, price: 320 },
+  { id: 'bow',    name: 'Wind Bow & Arrow', icon: '🏹', dmg: 280, price: 550 },
+  { id: 'dragon', name: 'Dragon Blade',   icon: '⚔️', dmg: 450, price: 950 }
+];
+
+const SHOP_ARMOR = [
+  { id: 'leather', name: 'Leather Vest',    icon: '🦺', hpBonus: 100,  price: 120 },
+  { id: 'knight',  name: 'Knight Plate',    icon: '🛡️', hpBonus: 500,  price: 400 },
+  { id: 'mythril', name: 'Royal Mythril',   icon: '👑', hpBonus: 1000, price: 850 }
+];
+
+const SHOP_FOOD = [
+  { id: 'fruit', name: 'Fruit',      icon: '🍎', heal: 150, en: 10, price: 10 },
+  { id: 'steak', name: 'Steak',      icon: '🥩', heal: 400, en: 25, price: 10 },
+  { id: 'veg',   name: 'Vegetables', icon: '🥕', heal: 250, en: 15, price: 10 }
+];
+
+const GameState = {
+  screen: 'home', // 'home' | 'editor' | 'playing'
+  mode: 'story',  // 'story' | 'survival'
+  starterElement: 'fire',
+  controllerMode: 'auto',
+  fullBodyCam: false,
+  graphicsQuality: 'ULTRA',
+
+  // Character Appearance
+  appearance: {
+    gender: 'boy',
+    hairColor: '#1e1b18',
+    eyeColor: '#16a34a',
+    skinColor: '#ffdfc4',
+    shirtStyle: 'jacket',
+    shirtColor: '#ef4444',
+    pantStyle: 'cargo',
+    pantColor: '#334155',
+    shoeStyle: 'sneakers',
+    shoeColor: '#dc2626'
+  },
+
+  // Player RPG Stats
+  hp: 1000,
+  maxHp: 1000,
+  energy: 100,
+  maxEnergy: 100,
+  gold: 100,
+  distanceMeters: 0, // 1000m = 2000 steps (1 step = 0.5m)
+  steps: 0,
+
+  // Equipment & Elements
+  weapon: SHOP_WEAPONS[0],
+  ownedWeapons: ['stick'],
+  ownedArmors: [],
+  armorHpBonus: 0,
+
+  // Unlocked base elements map: { fire: 1, water: 0, ... } (0 = locked, 1..5 = level)
+  elements: { fire: 1, water: 0, earth: 0, wind: 0, thunder: 0 },
+  activeElementId: 'fire', // Can be base element id or fusion id
+
+  // Cooldowns & Passives
+  skillCooldowns: [0, 0, 0, 0, 0],
+  ultimateCooldown: 0,
+  isFlying: false,
+  isInvisible: false,
+
+  // Story Progress (5 Chapters)
+  chapter: 1,
+  storyAccepted: true,
+  storyState: 'intro', // 'intro' | 'active' | 'completed'
+  chapterKills: 0,
+  fishCaught: 0,
+  endingChoice: null
+};
+
+// -------------------- 4. STORY CHAPTER DEFINITIONS --------------------
+const STORY_CHAPTERS = [
+  {
+    num: 1,
+    title: 'Chapter 1: What Happened on This Island',
+    loc: { x: 25, z: -20 },
+    desc: 'Meet the Cabin Elder near the wooden house and defeat 1 Easy Devil to learn survival.',
+    speaker: 'Cabin Elder',
+    icon: '🏡',
+    introText: 'Welcome to Emerald Island! This 1000m × 1000m paradise was sealed by ancient elemental magic. Walk carefully (2000 steps spans the island), gather Gold from Easy Devils, and survive!',
+    reqKills: 1,
+    targetType: 'easy'
+  },
+  {
+    num: 2,
+    title: 'Chapter 2: What is Element',
+    loc: { x: -15, z: 18 },
+    desc: 'Approach the mysterious winged girl by the wooden bridge ("Flowergirl") to unlock a 2nd Element!',
+    speaker: 'Flowergirl',
+    icon: '🌸',
+    introText: 'Hi traveler! You don\'t know my name yet? Hehe, you can call me "Flowergirl"! Look—when two elements resonate together, they fuse into Cloud, Lava, Ice, or Light! Take this Elemental Blessing!',
+    reqKills: 0,
+    rewardSecondElement: true
+  },
+  {
+    num: 3,
+    title: 'Chapter 3: Dangerous in Happy',
+    loc: { x: -45, z: 35 },
+    desc: 'Enjoy peaceful moments with Flowergirl: catch 1 Fish at the River Pier & defeat 1 Medium Devil together.',
+    speaker: 'Flowergirl',
+    icon: '🎣',
+    introText: 'Being with you makes me forget how lonely this island was! Let\'s go fishing by the river bridge and then clear out the Medium Forest Devils together!',
+    reqKills: 1,
+    reqFish: 1,
+    targetType: 'medium'
+  },
+  {
+    num: 4,
+    title: 'Chapter 4: Hard Decision',
+    loc: { x: 80, z: 75 },
+    desc: 'Flowergirl cannot leave due to a spell. Amid confusion, defeat the Chainsaw Devil decoy!',
+    speaker: 'Flowergirl & Shadow',
+    icon: '⛓️',
+    introText: 'I can\'t escape this island... a curse binds my soul here! Watch out—a terrifying Bomb Devil appeared in the smoke, causing total confusion! Fight off the Chainsaw Devil charging at us!',
+    reqKills: 1,
+    targetType: 'chainsaw'
+  },
+  {
+    num: 5,
+    title: 'Chapter 5: Are You Lying?',
+    loc: { x: 130, z: -110 },
+    desc: 'The shocking truth: Bomb Devil IS Flowergirl (50,000 HP)! Defeat her and choose your destiny.',
+    speaker: 'Bomb Devil (Flowergirl)',
+    icon: '💣',
+    introText: '"Are you lying to me?!" The Bomb Devil\'s mask cracks—revealing Flowergirl\'s wings and tears! "If I cannot leave this island, then fight me with everything you have!" (50,000 HP)',
+    reqKills: 1,
+    targetType: 'bomb_boss'
+  }
+];
+
+// -------------------- 5. UI HELPERS & TOAST SYSTEM --------------------
+function showToast(msg, colorClass = 'border-emerald-300 text-emerald-100') {
+  const container = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  el.className = `emerald-glass px-4 py-2 rounded-2xl text-xs sm:text-sm font-bold shadow-xl border ${colorClass} transition-all duration-300`;
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(-10px)';
+    setTimeout(() => el.remove(), 300);
+  }, 2600);
+}
+
+function spawnFloatingDamage(worldPos, text, color = '#fde047', isCrit = false) {
+  if (!camera) return;
+  const v = worldPos.clone().project(camera);
+  if (v.z > 1) return;
+  const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+  const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+  const div = document.createElement('div');
+  div.className = 'floating-dmg';
+  div.style.left = x + 'px';
+  div.style.top = y + 'px';
+  div.style.color = color;
+  div.style.fontSize = isCrit ? '24px' : '17px';
+  div.textContent = text;
+  document.body.appendChild(div);
+  setTimeout(() => div.remove(), 1050);
+}
+
+function openModal(id) {
+  SoundEngine.playClick();
+  const m = document.getElementById(id);
+  m.classList.remove('hidden');
+  m.classList.add('flex');
+}
+function closeModal(id) {
+  SoundEngine.playClick();
+  const m = document.getElementById(id);
+  m.classList.add('hidden');
+  m.classList.remove('flex');
+}
+
+// -------------------- 6. THREE.JS 3D ENGINE & WORLD BUILDER --------------------
+let scene, camera, renderer, dirLight, ambientLight;
+let playerGroup, playerParts = {}, weaponMesh, auraMesh;
+let enemies = [];
+let npcs = [];
+let projectiles = [];
+let particles = [];
+let storyBeaconMesh;
+let clock = new THREE.Clock();
+
+// Camera & Input State
+let camYaw = 0;
+let camPitch = 0.35;
+let isDraggingOrbit = false;
+let lastMouseX = 0, lastMouseY = 0;
+const keys = {};
+let joyVec = { x: 0, y: 0 };
+
+const WORLD_SIZE = 1000; // 1000m x 1000m
+const HALF_WORLD = 500;
+
+function initThree() {
+  const canvas = document.getElementById('game-canvas');
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x7dd3fc);
+  scene.fog = new THREE.FogExp2(0xbae6fd, 0.0014);
+
+  camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.5, 1400);
+
+  // Bright Sunlit Fantasy Lighting + Soft Child-Friendly Shadows
+  ambientLight = new THREE.HemisphereLight(0xe0f2fe, 0x4d7c0f, 0.78);
+  scene.add(ambientLight);
+
+  dirLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+  dirLight.position.set(120, 190, 95);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.width = 2048;
+  dirLight.shadow.mapSize.height = 2048;
+  dirLight.shadow.camera.near = 10;
+  dirLight.shadow.camera.far = 550;
+  const d = 140;
+  dirLight.shadow.camera.left = -d;
+  dirLight.shadow.camera.right = d;
+  dirLight.shadow.camera.top = d;
+  dirLight.shadow.camera.bottom = -d;
+  dirLight.shadow.bias = -0.0005;
+  scene.add(dirLight);
+  scene.add(dirLight.target);
+
+  buildIslandEnvironment();
+  buildPlayerAvatar();
+  spawnIslandNPCs();
+  spawnInitialDevils();
+  createStoryBeacon();
+
+  window.addEventListener('resize', onWindowResize);
+  setupInputListeners();
+}
+
+function getTerrainHeight(x, z) {
+  // Flat playable valley in center with gentle hills and tall perimeter mountains
+  const distFromCenter = Math.hypot(x, z);
+  // River channel curve along x = sin(z * 0.025) * 28
+  const riverX = Math.sin(z * 0.025) * 28;
+  const distToRiver = Math.abs(x - riverX);
+
+  let h = Math.sin(x * 0.018) * Math.cos(z * 0.018) * 1.4;
+  if (distToRiver < 11) {
+    h -= (11 - distToRiver) * 0.25;
+  }
+  // Mountain ring near 430m - 500m border
+  if (distFromCenter > 390) {
+    h += Math.pow((distFromCenter - 390) / 25, 1.75) * 14;
+  }
+  return h;
+}
+
+function buildIslandEnvironment() {
+  // 1. Vibrant Low-Poly Grass Terrain (1000m x 1000m)
+  const geo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 128, 128);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const colors = [];
+  const color = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const y = getTerrainHeight(x, z);
+    pos.setY(i, y);
+
+    if (y > 26) color.setHex(0xffffff);       // Snow caps
+    else if (y > 12) color.setHex(0x78716c);  // Mountain rock
+    else if (y < -0.6) color.setHex(0xd6d3d1);// Riverbed sand
+    else {
+      // Vibrant emerald/lime meadow patches
+      const shade = 0.88 + Math.sin(x * 0.05) * 0.08 + Math.cos(z * 0.05) * 0.08;
+      color.setRGB(0.32 * shade, 0.72 * shade, 0.24 * shade);
+    }
+    colors.push(color.r, color.g, color.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+
+  const terrainMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.85,
+    metalness: 0.05,
+    flatShading: true
+  });
+  const terrain = new THREE.Mesh(geo, terrainMat);
+  terrain.receiveShadow = true;
+  scene.add(terrain);
+
+  // 2. Winding Crystal-Blue River Ribbon
+  const riverPoints = [];
+  for (let z = -460; z <= 460; z += 20) {
+    riverPoints.push(new THREE.Vector3(Math.sin(z * 0.025) * 28, -0.35, z));
+  }
+  const riverGeo = new THREE.PlaneGeometry(16, 940, 12, 90);
+  riverGeo.rotateX(-Math.PI / 2);
+  const rPos = riverGeo.attributes.position;
+  for (let i = 0; i < rPos.count; i++) {
+    const z = rPos.getZ(i);
+    rPos.setX(i, rPos.getX(i) + Math.sin(z * 0.025) * 28);
+    rPos.setY(i, -0.35);
+  }
+  riverGeo.computeVertexNormals();
+  const riverMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0284c7,
+    emissiveIntensity: 0.22,
+    roughness: 0.2,
+    metalness: 0.1
+  });
+  const riverMesh = new THREE.Mesh(riverGeo, riverMat);
+  riverMesh.receiveShadow = true;
+  scene.add(riverMesh);
+
+  // 3. Wooden Arched Bridge (Near Center z = 18)
+  const bridgeGroup = new THREE.Group();
+  const bridgeX = Math.sin(18 * 0.025) * 28;
+  bridgeGroup.position.set(bridgeX, 0.3, 18);
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.8, flatShading: true });
+  const plankDeck = new THREE.Mesh(new THREE.BoxGeometry(20, 0.6, 5.5), woodMat);
+  plankDeck.castShadow = true;
+  plankDeck.receiveShadow = true;
+  bridgeGroup.add(plankDeck);
+
+  for (let side of [-2.4, 2.4]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(20, 0.35, 0.35), woodMat);
+    rail.position.set(0, 1.3, side);
+    rail.castShadow = true;
+    bridgeGroup.add(rail);
+    for (let px = -8; px <= 8; px += 4) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.5, 0.4), woodMat);
+      post.position.set(px, 0.75, side);
+      post.castShadow = true;
+      bridgeGroup.add(post);
+    }
+  }
+  scene.add(bridgeGroup);
+
+  // 4. Cozy Wooden Cabin & Shop Outpost (x = 26, z = -20)
+  const cabin = new THREE.Group();
+  cabin.position.set(26, getTerrainHeight(26, -20), -20);
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.85, flatShading: true });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8, flatShading: true });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9, flatShading: true });
+
+  const base = new THREE.Mesh(new THREE.BoxGeometry(11, 6, 9), wallMat);
+  base.position.y = 3;
+  base.castShadow = true;
+  base.receiveShadow = true;
+  cabin.add(base);
+
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(8.5, 4.5, 4), roofMat);
+  roof.position.y = 8.2;
+  roof.rotation.y = Math.PI / 4;
+  roof.castShadow = true;
+  cabin.add(roof);
+
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(1.4, 4.5, 1.4), stoneMat);
+  chimney.position.set(3.2, 8.5, -2);
+  chimney.castShadow = true;
+  cabin.add(chimney);
+
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.2, 0.3), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
+  door.position.set(0, 1.6, 4.55);
+  cabin.add(door);
+  scene.add(cabin);
+
+  // 5. Fishing Pier (x = -38, z = 35)
+  const pier = new THREE.Mesh(new THREE.BoxGeometry(9, 0.5, 4), woodMat);
+  pier.position.set(Math.sin(35 * 0.025) * 28 - 8, 0.25, 35);
+  pier.castShadow = true;
+  pier.receiveShadow = true;
+  scene.add(pier);
+
+  // 6. Low-Poly Pine & Oak Trees, Rocks, and Fluffy Clouds
+  const pineLeafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8, flatShading: true });
+  const oakLeafMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.8, flatShading: true });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x713f12, roughness: 0.9 });
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.85, flatShading: true });
+
+  for (let i = 0; i < 340; i++) {
+    const tx = (Math.random() - 0.5) * 840;
+    const tz = (Math.random() - 0.5) * 840;
+    const riverX = Math.sin(tz * 0.025) * 28;
+    // Keep river, cabin & bridge clear
+    if (Math.abs(tx - riverX) < 15) continue;
+    if (Math.hypot(tx - 26, tz + 20) < 16) continue;
+    if (Math.hypot(tx, tz) < 12) continue;
+
+    const ty = getTerrainHeight(tx, tz);
+    if (ty > 16) continue;
+
+    const tree = new THREE.Group();
+    tree.position.set(tx, ty, tz);
+    const scale = 0.85 + Math.random() * 0.75;
+    tree.scale.setScalar(scale);
+
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 3.2, 6), trunkMat);
+    trunk.position.y = 1.6;
+    trunk.castShadow = true;
+    tree.add(trunk);
+
+    if (Math.random() > 0.35) {
+      // Layered Pine Tree
+      for (let tier = 0; tier < 3; tier++) {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(2.8 - tier * 0.65, 3.4, 7), pineLeafMat);
+        cone.position.y = 3.8 + tier * 2.1;
+        cone.castShadow = true;
+        tree.add(cone);
+      }
+    } else {
+      // Round Low-Poly Oak Tree
+      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.8, 1), oakLeafMat);
+      crown.position.y = 4.6;
+      crown.castShadow = true;
+      tree.add(crown);
+    }
+    scene.add(tree);
+  }
+
+  // Decorative Boulders
+  for (let i = 0; i < 120; i++) {
+    const rx = (Math.random() - 0.5) * 820;
+    const rz = (Math.random() - 0.5) * 820;
+    const ry = getTerrainHeight(rx, rz);
+    if (ry > 20) continue;
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1 + Math.random() * 1.4, 0), rockMat);
+    rock.position.set(rx, ry + 0.5, rz);
+    rock.rotation.set(Math.random(), Math.random(), Math.random());
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    scene.add(rock);
+  }
+
+  // Low-Poly Floating Clouds in Bright Sky
+  const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, flatShading: true });
+  for (let i = 0; i < 24; i++) {
+    const cloud = new THREE.Group();
+    for (let b = 0; b < 3; b++) {
+      const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(6 + Math.random() * 4, 0), cloudMat);
+      puff.position.set((b - 1) * 7, Math.random() * 2, Math.random() * 3);
+      cloud.add(puff);
+    }
+    cloud.position.set((Math.random() - 0.5) * 900, 85 + Math.random() * 35, (Math.random() - 0.5) * 900);
+    scene.add(cloud);
+  }
+}
+
+// -------------------- 7. STYLIZED 3D CHARACTER & MONSTER BUILDERS --------------------
+function buildPlayerAvatar() {
+  if (playerGroup) scene.remove(playerGroup);
+  playerGroup = new THREE.Group();
+  const app = GameState.appearance;
+
+  const skinMat = new THREE.MeshStandardMaterial({ color: app.skinColor, roughness: 0.6 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: app.hairColor, roughness: 0.7, flatShading: true });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: app.eyeColor, emissive: app.eyeColor, emissiveIntensity: 0.25 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: app.shirtColor, roughness: 0.65 });
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
+  const pantMat = new THREE.MeshStandardMaterial({ color: app.pantColor, roughness: 0.75 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: app.shoeColor, roughness: 0.6 });
+
+  // Head
+  const head = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.05, 1.0), skinMat);
+  head.position.y = 2.65;
+  head.castShadow = true;
+  playerGroup.add(head);
+
+  // Anime Eyes
+  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.08), eyeMat);
+  eyeL.position.set(-0.24, 2.62, 0.5);
+  const eyeR = eyeL.clone();
+  eyeR.position.x = 0.24;
+  playerGroup.add(eyeL, eyeR);
+
+  // Hair (Boy Spiky vs Girl Long Hair with Red Ribbon)
+  const hairTop = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.55, 1.15), hairMat);
+  hairTop.position.set(0, 3.12, -0.02);
+  hairTop.castShadow = true;
+  playerGroup.add(hairTop);
+
+  if (app.gender === 'girl') {
+    const backHair = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.5, 0.35), hairMat);
+    backHair.position.set(0, 2.35, -0.45);
+    backHair.castShadow = true;
+    const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.25, 0.2), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+    ribbon.position.set(-0.45, 3.25, 0.25);
+    playerGroup.add(backHair, ribbon);
+  } else {
+    // Spiky hair tufts
+    for (let s = -1; s <= 1; s++) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.5, 4), hairMat);
+      spike.position.set(s * 0.32, 3.45, 0.1);
+      spike.rotation.z = -s * 0.3;
+      playerGroup.add(spike);
+    }
+  }
+
+  // Torso / Shirt
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.15, 0.58), app.shirtStyle === 'academy' ? whiteMat : shirtMat);
+  torso.position.y = 1.62;
+  torso.castShadow = true;
+  playerGroup.add(torso);
+
+  // Accent Trim / Tie
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.85, 0.62), app.shirtStyle === 'academy' ? shirtMat : whiteMat);
+  trim.position.y = 1.65;
+  playerGroup.add(trim);
+
+  // Arms
+  const armGeo = new THREE.BoxGeometry(0.34, 1.0, 0.36);
+  const leftArm = new THREE.Mesh(armGeo, shirtMat);
+  leftArm.position.set(-0.75, 1.65, 0);
+  leftArm.castShadow = true;
+
+  const rightArmPivot = new THREE.Group();
+  rightArmPivot.position.set(0.75, 2.05, 0);
+  const rightArm = new THREE.Mesh(armGeo, shirtMat);
+  rightArm.position.set(0, -0.4, 0);
+  rightArm.castShadow = true;
+  rightArmPivot.add(rightArm);
+
+  // Weapon in Right Hand
+  weaponMesh = createWeaponMesh(GameState.weapon.id);
+  weaponMesh.position.set(0, -0.85, 0.35);
+  weaponMesh.rotation.x = Math.PI / 3;
+  rightArmPivot.add(weaponMesh);
+
+  playerGroup.add(leftArm, rightArmPivot);
+
+  // Pants or Pleated Skirt
+  if (app.pantStyle === 'skirt') {
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.82, 0.65, 8), pantMat);
+    skirt.position.y = 0.88;
+    skirt.castShadow = true;
+    playerGroup.add(skirt);
+  }
+
+  // Legs & Shoes
+  const legGeo = new THREE.BoxGeometry(0.38, 0.9, 0.42);
+  const leftLeg = new THREE.Mesh(legGeo, app.pantStyle === 'skirt' ? skinMat : pantMat);
+  leftLeg.position.set(-0.26, 0.58, 0);
+  leftLeg.castShadow = true;
+
+  const rightLeg = new THREE.Mesh(legGeo, app.pantStyle === 'skirt' ? skinMat : pantMat);
+  rightLeg.position.set(0.26, 0.58, 0);
+  rightLeg.castShadow = true;
+
+  const shoeGeo = new THREE.BoxGeometry(0.42, 0.28, 0.58);
+  const leftShoe = new THREE.Mesh(shoeGeo, shoeMat);
+  leftShoe.position.set(-0.26, 0.14, 0.06);
+  const rightShoe = new THREE.Mesh(shoeGeo, shoeMat);
+  rightShoe.position.set(0.26, 0.14, 0.06);
+
+  playerGroup.add(leftLeg, rightLeg, leftShoe, rightShoe);
+
+  // Elemental Aura Ring around feet
+  const elColor = getElementColor(GameState.activeElementId);
+  const auraGeo = new THREE.RingGeometry(0.9, 1.25, 24);
+  auraGeo.rotateX(-Math.PI / 2);
+  const auraMat = new THREE.MeshBasicMaterial({ color: elColor, side: THREE.DoubleSide, transparent: true, opacity: 0.6 });
+  auraMesh = new THREE.Mesh(auraGeo, auraMat);
+  auraMesh.position.y = 0.06;
+  playerGroup.add(auraMesh);
+
+  playerParts = { leftArm, rightArmPivot, leftLeg, rightLeg, head };
+  playerGroup.position.set(0, getTerrainHeight(0, 0), 0);
+  scene.add(playerGroup);
+}
+
+function createWeaponMesh(id) {
+  const g = new THREE.Group();
+  if (id === 'stick') {
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.8, 6), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+    stick.position.y = 0.6;
+    g.add(stick);
+  } else if (id === 'sword' || id === 'dragon') {
+    const bladeColor = id === 'dragon' ? 0xf97316 : 0xe2e8f0;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.2, 0.04), new THREE.MeshStandardMaterial({ color: bladeColor, emissive: id === 'dragon' ? 0xea580c : 0x000000, emissiveIntensity: 0.4, metalness: 0.7, roughness: 0.2 }));
+    blade.position.y = 0.9;
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.12, 0.16), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+    g.add(blade, guard);
+  } else if (id === 'spear') {
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.8, 6), new THREE.MeshStandardMaterial({ color: 0x92400e }));
+    shaft.position.y = 0.9;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.55, 4), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.8 }));
+    tip.position.y = 2.4;
+    g.add(shaft, tip);
+  } else if (id === 'bow') {
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.06, 6, 12, Math.PI), new THREE.MeshStandardMaterial({ color: 0x10b981 }));
+    arc.rotation.z = -Math.PI / 2;
+    arc.position.y = 0.5;
+    g.add(arc);
+  }
+  return g;
+}
+
+function createDevilMesh(type) {
+  const group = new THREE.Group();
+  if (type === 'easy') {
+    // Purple Horned Imp (1000 HP)
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.3, 0.7), new THREE.MeshStandardMaterial({ color: 0x7e22ce, flatShading: true }));
+    body.position.y = 1.2;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.9, 0.9), new THREE.MeshStandardMaterial({ color: 0x9333ea }));
+    head.position.y = 2.3;
+    const hornMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b });
+    const hL = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.65, 5), hornMat);
+    hL.position.set(-0.35, 2.9, 0); hL.rotation.z = 0.35;
+    const hR = hL.clone(); hR.position.x = 0.35; hR.rotation.z = -0.35;
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xf472b6 });
+    const eL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.1), eyeMat); eL.position.set(-0.22, 2.32, 0.46);
+    const eR = eL.clone(); eR.position.x = 0.22;
+    group.add(body, head, hL, hR, eL, eR);
+  } else if (type === 'medium') {
+    // Forest Ent / Vine Devil (2000 HP)
+    const barkMat = new THREE.MeshStandardMaterial({ color: 0x4d3319, roughness: 0.9, flatShading: true });
+    const mossMat = new THREE.MeshStandardMaterial({ color: 0x65a30d, flatShading: true });
+    const torso = new THREE.Mesh(new THREE.DodecahedronGeometry(1.25, 0), barkMat);
+    torso.position.y = 1.7;
+    const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 0), mossMat);
+    crown.position.y = 3.0;
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xa3e635 });
+    const eL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.2), eyeMat); eL.position.set(-0.28, 2.8, 0.82);
+    const eR = eL.clone(); eR.position.x = 0.28;
+    group.add(torso, crown, eL, eR);
+  } else if (type === 'hard') {
+    // Crimson/Black Armored Winged Demon (10000 HP)
+    const armorMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.4, metalness: 0.5 });
+    const lavaMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0xef4444, emissiveIntensity: 0.5 });
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.0, 1.0), armorMat);
+    torso.position.y = 2.0;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), lavaMat);
+    head.position.y = 3.5;
+    const wingGeo = new THREE.ConeGeometry(1.2, 2.8, 3);
+    const wL = new THREE.Mesh(wingGeo, lavaMat); wL.position.set(-1.6, 2.6, -0.4); wL.rotation.z = 0.8;
+    const wR = new THREE.Mesh(wingGeo, lavaMat); wR.position.set(1.6, 2.6, -0.4); wR.rotation.z = -0.8;
+    group.add(torso, head, wL, wR);
+  } else if (type === 'chainsaw') {
+    // Chapter 4 Chainsaw Devil
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.8, 0.9), new THREE.MeshStandardMaterial({ color: 0x3f3f46 }));
+    body.position.y = 1.6;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 1.2), new THREE.MeshStandardMaterial({ color: 0xea580c }));
+    head.position.y = 2.9;
+    const sawBlade = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.45, 2.4), new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.8 }));
+    sawBlade.position.set(0, 2.95, 1.1);
+    group.add(body, head, sawBlade);
+  } else if (type === 'bomb_boss') {
+    // Chapter 4/5 Bomb Devil (Flowergirl Reveal - 50,000 HP)
+    const armor = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.4, 1.3), new THREE.MeshStandardMaterial({ color: 0x1c1917, metalness: 0.6 }));
+    armor.position.y = 2.0;
+    const bombHead = new THREE.Mesh(new THREE.SphereGeometry(1.15, 16, 16), new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.3 }));
+    bombHead.position.y = 3.9;
+    const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.8, 8), new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xfacc15, emissiveIntensity: 0.9 }));
+    fuse.position.set(0.4, 5.1, 0); fuse.rotation.z = -0.35;
+    // Hidden Flowergirl Angel Wings on back
+    const wingMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf0fdf4, emissiveIntensity: 0.3 });
+    const wL = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 0.15), wingMat); wL.position.set(-1.7, 2.7, -0.7);
+    const wR = wL.clone(); wR.position.x = 1.7;
+    group.add(armor, bombHead, fuse, wL, wR);
+  }
+
+  group.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+  return group;
+}
+
+function spawnIslandNPCs() {
+  npcs.forEach(n => scene.remove(n.mesh));
+  npcs = [];
+
+  // 1. Flowergirl NPC (Purple hair, green/white dress, angel wings)
+  const fg = new THREE.Group();
+  const dress = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.6, 8), new THREE.MeshStandardMaterial({ color: 0x4ade80 }));
+  dress.position.y = 1.0;
+  const fgHead = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.95), new THREE.MeshStandardMaterial({ color: 0xffdfc4 }));
+  fgHead.position.y = 2.35;
+  const fgHair = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.7, 1.08), new THREE.MeshStandardMaterial({ color: 0x7e22ce }));
+  fgHair.position.y = 2.75;
+  const wingMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+  const wL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.55, 0.1), wingMat); wL.position.set(-0.95, 1.8, -0.35);
+  const wR = wL.clone(); wR.position.x = 0.95;
+  fg.add(dress, fgHead, fgHair, wL, wR);
+  fg.position.set(-14, getTerrainHeight(-14, 18), 18);
+  fg.traverse(c => { if (c.isMesh) c.castShadow = true; });
+  scene.add(fg);
+  npcs.push({ id: 'flowergirl', name: 'Flowergirl', mesh: fg, homeX: -14, homeZ: 18 });
+
+  // 2. The 5 Random Town/Island Characters from Reference Sheet
+  const townConfigs = [
+    { name: 'Silver Knight', hair: 0xe2e8f0, outfit: 0x1e3a8a, x: 18, z: -12 },
+    { name: 'Violet Mage',   hair: 0xa855f7, outfit: 0x6b21a8, x: 22, z: -26 },
+    { name: 'Crimson Scout', hair: 0xef4444, outfit: 0x92400e, x: 31, z: -15 },
+    { name: 'Forest Ranger', hair: 0x22c55e, outfit: 0x166534, x: 14, z: -24 },
+    { name: 'Sakura Girl',   hair: 0xf472b6, outfit: 0x38bdf8, x: 29, z: -25 }
+  ];
+
+  townConfigs.forEach(cfg => {
+    const g = new THREE.Group();
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.2, 0.55), new THREE.MeshStandardMaterial({ color: cfg.outfit }));
+    torso.position.y = 1.3;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), new THREE.MeshStandardMaterial({ color: 0xffdfc4 }));
+    head.position.y = 2.35;
+    const hair = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.55, 1.02), new THREE.MeshStandardMaterial({ color: cfg.hair }));
+    hair.position.y = 2.75;
+    g.add(torso, head, hair);
+    g.position.set(cfg.x, getTerrainHeight(cfg.x, cfg.z), cfg.z);
+    g.traverse(c => { if (c.isMesh) c.castShadow = true; });
+    scene.add(g);
+    npcs.push({ id: cfg.name, name: cfg.name, mesh: g, homeX: cfg.x, homeZ: cfg.z, phase: Math.random() * 6.28 });
+  });
+}
+
+function spawnDevil(type, x, z) {
+  const stats = {
+    easy:      { name: 'Easy Devil',     hp: 1000,  dmg: 35,  gold: 60,  dropRate: 0 },
+    medium:    { name: 'Medium Devil',   hp: 2000,  dmg: 65,  gold: 140, dropRate: 0.05 },
+    hard:      { name: 'Hard Devil',     hp: 10000, dmg: 100, gold: 450, dropRate: 1.0 },
+    chainsaw:  { name: 'Chainsaw Devil', hp: 6500,  dmg: 110, gold: 500, dropRate: 0.5 },
+    bomb_boss: { name: 'Bomb Devil (Flowergirl)', hp: 50000, dmg: 140, gold: 2500, dropRate: 1.0 }
+  }[type];
+
+  const mesh = createDevilMesh(type);
+  const y = getTerrainHeight(x, z);
+  mesh.position.set(x, y, z);
+  scene.add(mesh);
+
+  enemies.push({
+    type,
+    name: stats.name,
+    hp: stats.hp,
+    maxHp: stats.hp,
+    dmg: stats.dmg,
+    gold: stats.gold,
+    dropRate: stats.dropRate,
+    mesh,
+    homeX: x,
+    homeZ: z,
+    attackTimer: 0
+  });
+}
+
+function spawnInitialDevils() {
+  enemies.forEach(e => scene.remove(e.mesh));
+  enemies = [];
+  // Easy Devils (1000 HP) near meadow
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2;
+    spawnDevil('easy', Math.cos(angle) * 55 + 20, Math.sin(angle) * 55);
+  }
+  // Medium Devils (2000 HP, 5% element chance)
+  for (let i = 0; i < 6; i++) {
+    const angle = (i / 6) * Math.PI * 2 + 0.4;
+    spawnDevil('medium', Math.cos(angle) * 125, Math.sin(angle) * 125);
+  }
+  // Hard Devils (10000 HP, 100 DMG, 100% element drop)
+  for (let i = 0; i < 4; i++) {
+    const angle = (i / 4) * Math.PI * 2 + 0.8;
+    spawnDevil('hard', Math.cos(angle) * 210, Math.sin(angle) * 210);
+  }
+}
+
+function createStoryBeacon() {
+  const geo = new THREE.CylinderGeometry(1.8, 1.8, 28, 16, 1, true);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+  storyBeaconMesh = new THREE.Mesh(geo, mat);
+  scene.add(storyBeaconMesh);
+  updateStoryBeaconPosition();
+}
+
+function updateStoryBeaconPosition() {
+  if (!storyBeaconMesh) return;
+  if (GameState.mode === 'survival' || GameState.chapter > 5) {
+    storyBeaconMesh.visible = false;
+    return;
+  }
+  const ch = STORY_CHAPTERS[GameState.chapter - 1];
+  storyBeaconMesh.visible = true;
+  storyBeaconMesh.position.set(ch.loc.x, getTerrainHeight(ch.loc.x, ch.loc.z) + 14, ch.loc.z);
+}
+
+// -------------------- 8. ELEMENT CALCULATIONS & COMBAT MECHANICS --------------------
+function getElementColor(id) {
+  if (BASE_ELEMENTS[id]) return BASE_ELEMENTS[id].color;
+  const f = FUSION_ELEMENTS.find(x => x.id === id);
+  return f ? f.color : 0x22c55e;
+}
+
+function getElementInfo(id) {
+  if (BASE_ELEMENTS[id]) {
+    const lv = GameState.elements[id] || 1;
+    return { ...BASE_ELEMENTS[id], level: lv, isFusion: false };
+  }
+  const f = FUSION_ELEMENTS.find(x => x.id === id);
+  if (f) {
+    const avgLv = Math.max(1, Math.round(f.req.reduce((acc, k) => acc + (GameState.elements[k] || 1), 0) / f.req.length));
+    return { ...f, level: avgLv, isFusion: true };
+  }
+  return { id: 'fire', name: 'Fire', icon: '🔥', color: 0xff5722, level: 1, isFusion: false };
+}
+
+function getUnlockedElementCount() {
+  return Object.values(GameState.elements).filter(lv => lv > 0).length;
+}
+
+function hasElementTrait(trait) {
+  const active = getElementInfo(GameState.activeElementId);
+  if (active.id === trait) return true;
+  if (active.isFusion && active.req.includes(trait)) return true;
+  return (GameState.elements[trait] || 0) > 0;
+}
+
+function basicDmgFor(info, lv) {
+  // Lv1 = +50 DMG, every extra level +25 DMG
+  let d = GameState.weapon.dmg + 50 + (lv - 1) * 25;
+  if (hasElementTrait('fire')) d = Math.round(d * 1.3);
+  if (fireBuffT > 0) d = Math.round(d * 1.5);
+  return d;
+}
+function computePlayerCombatStats() {
+  const info = getElementInfo(GameState.activeElementId);
+  const basicDmg = basicDmgFor(info, info.level);
+  const cdReduction = (info.level - 1) * 0.5;      // each upgrade: -0.5s
+  const skillMaxCd = Math.max(1, 5 - cdReduction);  // skill 5s
+  const ultMaxCd = Math.max(5, 30 - cdReduction);   // ultimate 30s
+  return { basicDmg, skillDmg: basicDmg * 3, ultDmg: basicDmg * 10, skillMaxCd, ultMaxCd, info };
+}
+
+function autoCheckElementFusion() {
+  const unlocked = Object.keys(GameState.elements).filter(k => GameState.elements[k] > 0);
+  if (unlocked.length === 1) { GameState.activeElementId = unlocked[0]; updateHUD(); return; }
+  const valid = FUSION_ELEMENTS.filter(f => f.req.every(r => unlocked.includes(r)));
+  const top = valid.reduce((m, f) => Math.max(m, f.req.length), 0);
+  const best = valid.filter(f => f.req.length === top);
+  if (best.length === 1) {
+    GameState.activeElementId = best[0].id;
+    showToast(`✨ Elements fused into ${best[0].icon} ${best[0].name}!`, 'border-amber-300 text-amber-200');
+  } else {
+    showToast('🔀 No single fusion fits. Open the Elements menu and choose your active element.', 'border-amber-300 text-amber-200');
+  }
+  updateHUD();
+}
+
+function unlockRandomNewElement() {
+  const locked = Object.keys(GameState.elements).filter(k => GameState.elements[k] === 0);
+  if (locked.length > 0) {
+    const pick = locked[Math.floor(Math.random() * locked.length)];
+    GameState.elements[pick] = 1;
+    const el = BASE_ELEMENTS[pick];
+    showToast(`🔮 Unlocked New Element: ${el.icon} ${el.name}!`, 'border-sky-300 text-sky-200');
+    autoCheckElementFusion();
+  } else {
+    // Upgrade an existing element if below Lv 5
+    const upgradable = Object.keys(GameState.elements).filter(k => GameState.elements[k] < 5);
+    if (upgradable.length > 0) {
+      const pick = upgradable[Math.floor(Math.random() * upgradable.length)];
+      GameState.elements[pick]++;
+      showToast(`⬆️ ${BASE_ELEMENTS[pick].name} leveled up to Lv.${GameState.elements[pick]}!`, 'border-amber-300 text-amber-200');
+    } else {
+      GameState.gold += 300;
+      showToast('💰 All Elements Max Lv.5! +300G Bonus!', 'border-amber-300 text-amber-200');
+    }
+  }
+  updateHUD();
+}
+
+// -------------------- 9. ATTACKS, VFX & PROJECTILES --------------------
+let swingAnimTimer = 0;
+
+function triggerBasicAttack() {
+  if (GameState.screen !== 'playing') return;
+  SoundEngine.playSwing();
+  swingAnimTimer = 0.28;
+  const stats = computePlayerCombatStats();
+  spawnVFXBurst(playerGroup.position.clone().add(new THREE.Vector3(0, 1.5, 0)), stats.info.color, 10);
+
+  // Hit enemies in melee/ranged arc in front of player
+  const forward = new THREE.Vector3(Math.sin(playerGroup.rotation.y), 0, Math.cos(playerGroup.rotation.y));
+  const range = GameState.weapon.id === 'bow' ? 24 : (earthBuffT > 0 ? 12 : 7.5);
+
+  if (GameState.weapon.id === 'bow') {
+    spawnProjectile(playerGroup.position.clone().add(new THREE.Vector3(0, 1.6, 0)), forward, stats.basicDmg, stats.info.color, false);
+    return;
+  }
+
+  let hitAny = false;
+  enemies.forEach(enemy => {
+    const toEnemy = enemy.mesh.position.clone().sub(playerGroup.position);
+    toEnemy.y = 0;
+    const dist = toEnemy.length();
+    if (dist <= range) {
+      toEnemy.normalize();
+      if (forward.dot(toEnemy) > 0.15 || dist < 3.0) {
+        damageEnemy(enemy, stats.basicDmg, false);
+        hitAny = true;
+      }
+    }
+  });
+  if (hitAny) SoundEngine.playHit();
+}
+
+let camShake = 0, fireBuffT = 0, earthBuffT = 0, flameGroup = null, rockOn = false;
+const ROCK_TEX = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+  for (let i = 0; i < 520; i++) { const v = 95 + Math.random() * 80 | 0; x.fillStyle = `rgb(${v},${v - 14},${v - 30})`; x.fillRect(Math.random() * 64, Math.random() * 64, 6, 6); }
+  return new THREE.CanvasTexture(c); })();
+function unlockedBase() { return ['fire', 'water', 'earth', 'wind', 'thunder'].filter(k => GameState.elements[k] > 0); }
+function damageTakenMult() { return earthBuffT > 0 ? 0.3 : (hasElementTrait('earth') ? 0.65 : 1); }
+
+function triggerSkill(idx) {
+  if (GameState.screen !== 'playing') return;
+  const id = unlockedBase()[idx];
+  if (!id) return;
+  if (GameState.skillCooldowns[idx] > 0) { showToast(`⏳ ${BASE_ELEMENTS[id].name} skill recharging (${Math.ceil(GameState.skillCooldowns[idx])}s)`, 'border-sky-300 text-sky-200'); return; }
+  if (GameState.energy < 25) { showToast('⚡ Need 25 Energy for a Skill!', 'border-sky-300 text-sky-200'); return; }
+  GameState.energy -= 25;
+  const lv = GameState.elements[id];
+  const dmg = basicDmgFor(null, lv) * 3;                    // skill = 3x basic attack
+  GameState.skillCooldowns[idx] = Math.max(1, 5 - (lv - 1) * 0.5);
+  SoundEngine.playSkill(); swingAnimTimer = 0.4;
+  const pos = playerGroup.position, col = BASE_ELEMENTS[id].color;
+  const fwd = new THREE.Vector3(Math.sin(playerGroup.rotation.y), 0, Math.cos(playerGroup.rotation.y));
+  const origin = pos.clone().add(new THREE.Vector3(0, 1.6, 0));
+  spawnVFXBurst(origin, col, 24);
+  if (id === 'fire') { fireBuffT = 8; spawnProjectile(origin, fwd, dmg, col, true); showToast('🔥 Flame Aura! Body & weapon ablaze (+50% damage)', 'border-orange-300 text-orange-200'); }
+  else if (id === 'water') { GameState.hp = Math.min(GameState.maxHp, GameState.hp + GameState.maxHp * 0.1); spawnProjectile(origin, fwd, dmg, col, true); showToast('💧 Tidal Wave + 10% heal', 'border-sky-300 text-sky-200'); }
+  else if (id === 'earth') {
+    earthBuffT = 8; camShake = 0.7;
+    enemies.slice().forEach(e => { if (e.mesh.position.distanceTo(pos) < 14) damageEnemy(e, dmg, true); });
+    showToast('🪨 Rock Armor! -70% damage, longer reach', 'border-lime-300 text-lime-200');
+  }
+  else if (id === 'wind') {
+    spawnProjectile(origin, fwd, dmg, col, true);
+    enemies.forEach(e => { const d = e.mesh.position.clone().sub(pos); if (d.length() < 16) { d.y = 0; d.normalize(); e.mesh.position.addScaledVector(d, 8); } });
+    showToast('🌪️ Cyclone Gust!', 'border-teal-300 text-teal-200');
+  }
+  else if (id === 'thunder') {
+    // Thunderclap dash: rush 28m through enemies, leaving a lightning trail
+    const start = pos.clone(); const end = start.clone().addScaledVector(fwd, 28);
+    end.x = Math.max(-470, Math.min(470, end.x)); end.z = Math.max(-470, Math.min(470, end.z));
+    enemies.slice().forEach(e => {
+      const p = e.mesh.position.clone().sub(start); const seg = end.clone().sub(start); const L = seg.length() || 1;
+      const t = Math.max(0, Math.min(L, p.dot(seg.clone().normalize())));
+      if (p.distanceTo(seg.clone().normalize().multiplyScalar(t)) < 5) damageEnemy(e, dmg, true);
+    });
+    for (let i = 0; i < 3; i++) {
+      const a = start.clone().add(new THREE.Vector3(0, 1 + i * .3, 0)), b = end.clone().add(new THREE.Vector3(0, 1 + i * .3, 0));
+      const len = a.distanceTo(b);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(i ? .12 : .5, i ? .12 : .5, len), new THREE.MeshBasicMaterial({ color: i ? 0x7ad7ff : 0xfff04a, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false }));
+      m.position.copy(a).lerp(b, .5); m.lookAt(b); scene.add(m);
+      let life = 0.5; const fade = () => { life -= 0.016; m.material.opacity = Math.max(0, life * 1.8); if (life > 0) requestAnimationFrame(fade); else scene.remove(m); }; fade();
+    }
+    playerGroup.position.x = end.x; playerGroup.position.z = end.z; camShake = 0.8;
+    showToast('⚡ Thunderclap & Flash!', 'border-yellow-300 text-yellow-200');
+  }
+  updateHUD();
+}
+
+function updateBuffVisuals(dt, elapsed) {
+  // Fire: animated 3D flames wrap body and weapon
+  if (fireBuffT > 0) {
+    fireBuffT -= dt;
+    if (!flameGroup) {
+      flameGroup = new THREE.Group();
+      const fm = new THREE.MeshBasicMaterial({ color: 0xff7a18, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false });
+      for (let i = 0; i < 16; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(.3, 1.3, 5), fm); c.userData.i = i; flameGroup.add(c); }
+    }
+    if (flameGroup.parent !== playerGroup) playerGroup.add(flameGroup);
+    flameGroup.children.forEach((c, i) => {
+      const a = i / 16 * 6.283 + elapsed * 2, ring = i < 12;
+      c.position.set(ring ? Math.cos(a) * .75 : 1.0, ring ? .4 + (i % 4) * .6 : 1.2 + (i - 12) * .5, ring ? Math.sin(a) * .6 : .5);
+      c.scale.set(1, .8 + .7 * Math.abs(Math.sin(elapsed * 12 + i)), 1);
+      c.material.color.setHSL(.05 + .04 * Math.sin(elapsed * 9 + i), 1, .5);
+    });
+  } else if (flameGroup && flameGroup.parent) flameGroup.parent.remove(flameGroup);
+  // Earth: body turns to solid rock
+  if (earthBuffT > 0) {
+    earthBuffT -= dt;
+    if (!rockOn) { rockOn = true; playerGroup.traverse(m => { if (m.isMesh && m.material && m.material.isMeshStandardMaterial && !m.userData.rk) { m.userData.rk = { c: m.material.color.getHex(), map: m.material.map }; m.material.map = ROCK_TEX; m.material.color.setHex(0xb0a090); m.material.needsUpdate = true; } }); }
+  } else if (rockOn) {
+    rockOn = false; playerGroup.traverse(m => { if (m.userData && m.userData.rk) { m.material.map = m.userData.rk.map; m.material.color.setHex(m.userData.rk.c); m.material.needsUpdate = true; delete m.userData.rk; } });
+    showToast('🪨 Rock armor faded', 'border-lime-300 text-lime-200');
+  }
+}
+
+// Skill buttons are built dynamically: one per unlocked element, plus the single Ultimate
+let skillSig = '';
+function syncSkillButtons() {
+  const list = unlockedBase(), sig = list.join(',');
+  ['btn-skill-1', 'btn-skill-2'].forEach(id => { const b = document.getElementById(id); if (b) b.style.display = 'none'; });
+  let box = document.getElementById('skill-dyn');
+  if (!box) { box = document.createElement('div'); box.id = 'skill-dyn'; box.className = 'flex flex-wrap gap-2 justify-end'; const first = document.getElementById('btn-skill-1'); first.parentElement.insertBefore(box, first); }
+  if (sig === skillSig) return;
+  skillSig = sig; box.innerHTML = '';
+  list.forEach((id, i) => {
+    const b = document.createElement('button');
+    b.className = 'relative w-16 h-16 rounded-2xl border-2 border-white/70 shadow-lg flex flex-col items-center justify-center text-white font-bold cursor-pointer active:scale-95';
+    b.style.background = `linear-gradient(180deg,${BASE_ELEMENTS[id].hex},#0b2a16)`;
+    b.innerHTML = `<span class="text-xl">${BASE_ELEMENTS[id].icon}</span><span class="text-[10px]">${["Z","X","C","V","N"][i]}</span><span id="sk-cd-${i}" class="absolute inset-0 rounded-2xl bg-black/75 hidden items-center justify-center text-xs font-extrabold text-amber-300"></span>`;
+    b.onclick = () => triggerSkill(i);
+    box.appendChild(b);
+  });
+}
+
+function triggerUltimate() {
+  if (GameState.screen !== 'playing') return;
+  if (GameState.ultimateCooldown > 0) {
+    showToast(`⏳ Ultimate recharging (${Math.ceil(GameState.ultimateCooldown)}s)`, 'border-amber-300 text-amber-200');
+    return;
+  }
+  if (GameState.energy < 50) {
+    showToast('⚡ Need 50 Energy for Ultimate!', 'border-amber-300 text-amber-200');
+    return;
+  }
+
+  GameState.energy -= 50;
+  const stats = computePlayerCombatStats();
+  GameState.ultimateCooldown = stats.ultMaxCd;
+  SoundEngine.playUltimate();
+  swingAnimTimer = 0.55; camShake = 1.0;
+
+  // Massive AoE Elemental Cataclysm around player
+  spawnVFXBurst(playerGroup.position.clone().add(new THREE.Vector3(0, 2, 0)), stats.info.color, 45);
+  enemies.forEach(enemy => {
+    if (enemy.mesh.position.distanceTo(playerGroup.position) <= 26) {
+      damageEnemy(enemy, stats.ultDmg, true);
+    }
+  });
+  showToast(`💥 ${stats.info.name.toUpperCase()} ULTIMATE! (${stats.ultDmg} DMG)`, 'border-amber-300 text-amber-200');
+  updateHUD();
+}
+
+function spawnProjectile(origin, dir, dmg, colorHex, isSkill) {
+  const geo = isSkill ? new THREE.DodecahedronGeometry(0.85, 1) : new THREE.SphereGeometry(0.32, 8, 8);
+  const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.copy(origin);
+  scene.add(mesh);
+  projectiles.push({ mesh, dir: dir.clone().normalize(), speed: isSkill ? 38 : 48, dmg, colorHex, life: 1.4, isSkill });
+}
+
+function spawnVFXBurst(center, colorHex, count = 16) {
+  const geo = new THREE.DodecahedronGeometry(0.28, 0);
+  const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+  for (let i = 0; i < count; i++) {
+    const p = new THREE.Mesh(geo, mat);
+    p.position.copy(center);
+    const vel = new THREE.Vector3((Math.random() - 0.5) * 14, Math.random() * 10 + 2, (Math.random() - 0.5) * 14);
+    scene.add(p);
+    particles.push({ mesh: p, vel, life: 0.65 });
+  }
+}
+
+function damageEnemy(enemy, amount, isCrit) {
+  enemy.hp = Math.max(0, enemy.hp - amount);
+  spawnFloatingDamage(enemy.mesh.position.clone().add(new THREE.Vector3(0, 3.2, 0)), `-${amount}`, isCrit ? '#fbbf24' : '#ffffff', isCrit);
+  spawnVFXBurst(enemy.mesh.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 0xff4444, 8);
+  enemy.flash = 0.18; spawnHitRing(enemy.mesh.position.clone().add(new THREE.Vector3(0, 1.8, 0)));
+
+  if (enemy.type === 'hard' || enemy.type === 'chainsaw' || enemy.type === 'bomb_boss') {
+    const bossHud = document.getElementById('boss-hud');
+    bossHud.classList.remove('hidden');
+    document.getElementById('boss-name').textContent = `👹 ${enemy.name.toUpperCase()}`;
+    document.getElementById('boss-hp-text').textContent = `${enemy.hp} / ${enemy.maxHp}`;
+    document.getElementById('boss-hp-bar').style.width = `${(enemy.hp / enemy.maxHp) * 100}%`;
+  }
+
+  if (enemy.hp <= 0) {
+    onEnemyDefeated(enemy);
+  }
+}
+
+function onEnemyDefeated(enemy) {
+  SoundEngine.playPickup();
+  scene.remove(enemy.mesh);
+  enemies = enemies.filter(e => e !== enemy);
+  document.getElementById('boss-hud').classList.add('hidden');
+
+  GameState.gold += enemy.gold;
+  showToast(`🏆 Defeated ${enemy.name}! +${enemy.gold} Gold`, 'border-amber-300 text-amber-200');
+
+  // Element Drop Check (Medium = 5%, Hard = 100%)
+  if (Math.random() < enemy.dropRate) {
+    unlockRandomNewElement();
+  }
+
+  // Story Chapter Kill Check
+  if (GameState.mode === 'story' && GameState.storyAccepted && GameState.storyState === 'active') {
+    const ch = STORY_CHAPTERS[GameState.chapter - 1];
+    if (ch && ch.targetType === enemy.type) {
+      GameState.chapterKills++;
+      checkChapterCompletion();
+    }
+  }
+
+  // Respawn regular devils for continuous survival farming
+  if (['easy', 'medium', 'hard'].includes(enemy.type)) {
+    setTimeout(() => {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = enemy.type === 'easy' ? 60 : enemy.type === 'medium' ? 130 : 215;
+      spawnDevil(enemy.type, Math.cos(ang) * dist, Math.sin(ang) * dist);
+    }, 6000);
+  }
+  updateHUD();
+}
+
+// -------------------- 10. STORY MODE & CHAPTER PROGRESSION --------------------
+function acceptCurrentStoryMission() {
+  SoundEngine.playClick();
+  GameState.storyAccepted = true;
+  if (GameState.chapter > 5) {
+    showToast('🎉 All 5 Story Chapters Completed! Enjoy Endless Survival!', 'border-emerald-300 text-emerald-200');
+    return;
+  }
+  const ch = STORY_CHAPTERS[GameState.chapter - 1];
+  // Teleport near story beacon if far, or guide player
+  openStoryDialogue(ch);
+}
+
+function declineStoryForFreeHunt() {
+  SoundEngine.playClick();
+  GameState.storyAccepted = false;
+  showToast('⚔️ Free Hunt Active! Farm Devils freely across the island.', 'border-amber-300 text-amber-200');
+  updateHUD();
+}
+
+function openStoryDialogue(ch) {
+  const modal = document.getElementById('story-dialogue-modal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+  document.getElementById('dialogue-avatar-icon').textContent = ch.icon;
+  document.getElementById('dialogue-chapter-label').textContent = ch.title;
+  document.getElementById('dialogue-speaker').textContent = ch.speaker;
+  document.getElementById('dialogue-text').textContent = ch.introText;
+
+  const actions = document.getElementById('dialogue-actions');
+  actions.innerHTML = '';
+
+  const startBtn = document.createElement('button');
+  startBtn.className = 'emerald-btn px-5 py-2.5 rounded-2xl text-sm font-bold text-white cursor-pointer';
+  startBtn.textContent = '⚔️ Accept & Start Objective';
+  startBtn.onclick = () => {
+    closeModal('story-dialogue-modal');
+    GameState.storyState = 'active';
+    GameState.chapterKills = 0;
+    GameState.fishCaught = 0;
+
+    // Move player near the chapter landmark so they immediately experience it
+    playerGroup.position.set(ch.loc.x, getTerrainHeight(ch.loc.x, ch.loc.z), ch.loc.z + 4);
+
+    if (ch.rewardSecondElement) {
+      unlockRandomNewElement();
+      completeCurrentChapter();
+    } else if (ch.num === 4) {
+      // Spawn Chainsaw Devil & decoy Bomb Devil visual confusion
+      spawnDevil('chainsaw', ch.loc.x + 12, ch.loc.z - 8);
+      showToast('⚠️ Confusion! Chainsaw Devil charges in!', 'border-red-400 text-red-200');
+    } else if (ch.num === 5) {
+      // Spawn Bomb Devil (Flowergirl 50,000 HP)
+      spawnDevil('bomb_boss', ch.loc.x + 14, ch.loc.z - 10);
+      showToast('💔 Final Boss: Bomb Devil (Flowergirl - 50,000 HP)!', 'border-red-400 text-red-200');
+    }
+    updateHUD();
+  };
+  actions.appendChild(startBtn);
+}
+
+function checkChapterCompletion() {
+  const ch = STORY_CHAPTERS[GameState.chapter - 1];
+  if (!ch) return;
+  const killsOk = GameState.chapterKills >= (ch.reqKills || 0);
+  const fishOk = GameState.fishCaught >= (ch.reqFish || 0);
+  if (killsOk && fishOk) {
+    completeCurrentChapter();
+  }
+}
+
+function completeCurrentChapter() {
+  const finishedNum = GameState.chapter;
+  SoundEngine.playPickup();
+
+  if (finishedNum === 5) {
+    // Chapter 5 Ending 2-Choice Decision: Leave Island or Stay With Flowergirl
+    const modal = document.getElementById('story-dialogue-modal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    document.getElementById('dialogue-avatar-icon').textContent = '🌸';
+    document.getElementById('dialogue-chapter-label').textContent = 'Chapter 5 Finale • Final Choice';
+    document.getElementById('dialogue-speaker').textContent = 'Flowergirl';
+    document.getElementById('dialogue-text').textContent =
+      'The heavy bomb armor shatters into glowing petals. Flowergirl kneels on the emerald grass: "The spell is broken... You can leave Emerald Island now, or stay here with me forever. What do you choose?"';
+
+    const actions = document.getElementById('dialogue-actions');
+    actions.innerHTML = '';
+
+    const leaveBtn = document.createElement('button');
+    leaveBtn.className = 'amber-btn px-5 py-2.5 rounded-2xl text-sm font-bold text-white cursor-pointer';
+    leaveBtn.textContent = '⛵ Out of This Island (Freedom Ending)';
+    leaveBtn.onclick = () => finishStoryEnding('leave');
+
+    const stayBtn = document.createElement('button');
+    stayBtn.className = 'emerald-btn px-5 py-2.5 rounded-2xl text-sm font-bold text-white cursor-pointer';
+    stayBtn.textContent = '🌸 Stay With Her (Eternal Guardian Ending)';
+    stayBtn.onclick = () => finishStoryEnding('stay');
+
+    actions.append(leaveBtn, stayBtn);
+    return;
+  }
+
+  GameState.chapter++;
+  GameState.storyState = 'intro';
+  GameState.gold += 150;
+  updateStoryBeaconPosition();
+  showToast(`🎉 Chapter ${finishedNum} Complete! +150G • Chapter ${GameState.chapter} Unlocked!`, 'border-amber-300 text-amber-200');
+  updateHUD();
+}
+
+function finishStoryEnding(choice) {
+  closeModal('story-dialogue-modal');
+  GameState.endingChoice = choice;
+  GameState.chapter = 6;
+  GameState.storyState = 'completed';
+  GameState.gold += 1000;
+  updateStoryBeaconPosition();
+  const msg = choice === 'leave'
+    ? '⛵ You sailed beyond the horizon as the Hero of Emerald Island! (+1000G • Endless Survival Unlocked)'
+    : '🌸 You stayed on Emerald Island with Flowergirl forever! (+1000G • Endless Survival Unlocked)';
+  showToast(msg, 'border-amber-300 text-amber-200');
+  updateHUD();
+}
+
+// Chapter 3 Fishing Minigame
+let fishCursorPos = 10;
+let fishDir = 1;
+let fishInterval = null;
+function startFishingMinigame() {
+  openModal('fishing-modal');
+  if (fishInterval) clearInterval(fishInterval);
+  fishInterval = setInterval(() => {
+    fishCursorPos += fishDir * 2.6;
+    if (fishCursorPos >= 94) fishDir = -1;
+    if (fishCursorPos <= 2) fishDir = 1;
+    document.getElementById('fish-cursor').style.left = fishCursorPos + '%';
+  }, 20);
+}
+function attemptCatchFish() {
+  if (fishCursorPos >= 36 && fishCursorPos <= 64) {
+    clearInterval(fishInterval);
+    closeModal('fishing-modal');
+    SoundEngine.playPickup();
+    GameState.fishCaught++;
+    GameState.gold += 50;
+    showToast('🐟 Caught a Sparkling River Trout with Flowergirl! (+50G)', 'border-sky-300 text-sky-200');
+    checkChapterCompletion();
+  } else {
+    SoundEngine.playHit();
+    showToast('💦 Almost! Aim for the green center zone!', 'border-amber-300 text-amber-200');
+  }
+}
+
+// -------------------- 11. PASSIVES: FLIGHT & WATER INVISIBILITY --------------------
+function toggleFlight() {
+  if (!hasElementTrait('wind') && GameState.activeElementId !== 'cloud') {
+    showToast('🪽 Unlock Wind or Cloud element to Fly!', 'border-sky-300 text-sky-200');
+    return;
+  }
+  GameState.isFlying = !GameState.isFlying;
+  SoundEngine.playSkill();
+  document.getElementById('btn-passive-fly').textContent = GameState.isFlying ? '🪽 Fly: ON' : '🪽 Fly: OFF';
+  showToast(GameState.isFlying ? '🪽 Soaring through the sky!' : '🌿 Landed on ground', 'border-sky-300 text-sky-200');
+}
+
+function toggleInvisibility() {
+  if (!hasElementTrait('water')) {
+    showToast('💧 Unlock Water element for Invisibility!', 'border-cyan-300 text-cyan-200');
+    return;
+  }
+  GameState.isInvisible = !GameState.isInvisible;
+  SoundEngine.playSkill();
+  document.getElementById('btn-passive-invis').textContent = GameState.isInvisible ? '💧 Invisible: ON' : '💧 Invisible: OFF';
+  playerGroup.traverse(c => {
+    if (c.isMesh && c.material) {
+      c.material.transparent = GameState.isInvisible;
+      c.material.opacity = GameState.isInvisible ? 0.32 : 1.0;
+    }
+  });
+  showToast(GameState.isInvisible ? '💧 Water Stealth Active! Devils cannot see you.' : '👁️ Visible again', 'border-cyan-300 text-cyan-200');
+}
+
+// -------------------- 12. MODALS: ELEMENTS, SHOP, CHARACTER STUDIO & MAPS --------------------
+function openPlayModeModal() {
+  renderStarterElements();
+  openModal('play-mode-modal');
+}
+
+function selectGameMode(mode) {
+  SoundEngine.playClick();
+  GameState.mode = mode;
+  document.getElementById('mode-btn-story').className = mode === 'story'
+    ? 'p-4 rounded-2xl border-2 border-emerald-300 bg-emerald-600/50 text-left transition cursor-pointer'
+    : 'p-4 rounded-2xl border-2 border-emerald-700/60 bg-emerald-950/60 text-left transition cursor-pointer';
+  document.getElementById('mode-btn-survival').className = mode === 'survival'
+    ? 'p-4 rounded-2xl border-2 border-emerald-300 bg-emerald-600/50 text-left transition cursor-pointer'
+    : 'p-4 rounded-2xl border-2 border-emerald-700/60 bg-emerald-950/60 text-left transition cursor-pointer';
+}
+
+function renderStarterElements() {
+  const grid = document.getElementById('starter-elements-grid');
+  grid.innerHTML = '';
+  Object.values(BASE_ELEMENTS).forEach(el => {
+    const selected = GameState.starterElement === el.id;
+    const btn = document.createElement('button');
+    btn.className = `p-3 rounded-2xl border-2 text-center transition cursor-pointer ${selected ? 'border-amber-300 bg-emerald-600/70 scale-105' : 'border-emerald-700/60 bg-emerald-950/60 hover:bg-emerald-900/60'}`;
+    btn.innerHTML = `<div class="text-2xl mb-1">${el.icon}</div><div class="text-xs font-bold">${el.name}</div>`;
+    btn.onclick = () => {
+      SoundEngine.playClick();
+      GameState.starterElement = el.id;
+      renderStarterElements();
+    };
+    grid.appendChild(btn);
+  });
+}
+
+function startNewGame() {
+  SoundEngine.playPickup();
+  SoundEngine.startAmbient();
+  closeModal('play-mode-modal');
+  document.getElementById('home-screen').classList.add('hidden');
+  document.getElementById('game-hud').classList.remove('hidden');
+
+  // Initialize Player State
+  GameState.screen = 'playing';
+  GameState.hp = 1000;
+  GameState.maxHp = 1000;
+  GameState.energy = 100;
+  GameState.gold = 100;
+  GameState.steps = 0;
+  GameState.distanceMeters = 0;
+  GameState.weapon = SHOP_WEAPONS[0];
+  GameState.ownedWeapons = ['stick'];
+  GameState.ownedArmors = [];
+  GameState.armorHpBonus = 0;
+  GameState.elements = { fire: 0, water: 0, earth: 0, wind: 0, thunder: 0 };
+  GameState.elements[GameState.starterElement] = 1;
+  GameState.activeElementId = GameState.starterElement;
+  GameState.chapter = 1;
+  GameState.storyAccepted = true;
+  GameState.storyState = 'intro';
+  GameState.isFlying = false;
+  GameState.isInvisible = false;
+
+  GameState.inv = newInventory(); GameState.shield = null; GameState.loot = null; removeLootMesh();
+  GameState.skillCooldowns = [0, 0, 0, 0, 0]; GameState.ultimateCooldown = 0;
+  GameState.chapterKills = 0; GameState.fishCaught = 0; GameState.endingChoice = null; GameState.storyState = 'intro';
+  fireBuffT = 0; earthBuffT = 0; invOpen = false; renderHotbar();
+  buildPlayerAvatar();
+  spawnInitialDevils();
+  updateStoryBeaconPosition();
+  setTimeout(() => saveSlot(currentSlot, true), 600);
+  updateControllerVisibility();
+  updateHUD();
+
+  if (GameState.mode === 'story') {
+    openStoryDialogue(STORY_CHAPTERS[0]);
+  } else {
+    showToast('🏕️ Survival Mode Started! Hunt Devils & Master Elements!', 'border-emerald-300 text-emerald-200');
+  }
+}
+
+function returnToHome() {
+  SoundEngine.playClick();
+  if (GameState.screen === 'playing') saveSlot(currentSlot, true);
+  if (invOpen) toggleInventory();
+  GameState.screen = 'home';
+  document.getElementById('game-hud').classList.add('hidden');
+  document.getElementById('home-screen').classList.remove('hidden');
+}
+
+// Character Studio
+function openCharacterEditor() {
+  SoundEngine.playClick();
+  GameState.screen = 'editor';
+  document.getElementById('home-screen').classList.add('hidden');
+  const m = document.getElementById('character-editor-modal');
+  m.classList.remove('hidden');
+  m.classList.add('flex');
+  populateColorSwatches();
+}
+
+function closeCharacterEditor() {
+  SoundEngine.playClick();
+  GameState.screen = 'home';
+  const m = document.getElementById('character-editor-modal');
+  m.classList.add('hidden');
+  m.classList.remove('flex');
+  document.getElementById('home-screen').classList.remove('hidden');
+}
+
+function updateCharAppearance(key, val) {
+  SoundEngine.playClick();
+  GameState.appearance[key] = val;
+  if (key === 'gender') {
+    GameState.appearance.pantStyle = val === 'girl' ? 'skirt' : 'cargo';
+    GameState.appearance.shirtStyle = val === 'girl' ? 'academy' : 'jacket';
+    document.getElementById('gender-boy').className = val === 'boy'
+      ? 'py-2.5 px-3 rounded-xl font-bold text-sm border-2 border-emerald-300 bg-emerald-600/60 text-white cursor-pointer'
+      : 'py-2.5 px-3 rounded-xl font-bold text-sm border-2 border-emerald-700 bg-emerald-950/60 text-emerald-200 cursor-pointer';
+    document.getElementById('gender-girl').className = val === 'girl'
+      ? 'py-2.5 px-3 rounded-xl font-bold text-sm border-2 border-emerald-300 bg-emerald-600/60 text-white cursor-pointer'
+      : 'py-2.5 px-3 rounded-xl font-bold text-sm border-2 border-emerald-700 bg-emerald-950/60 text-emerald-200 cursor-pointer';
+  }
+  buildPlayerAvatar();
+}
+
+function populateColorSwatches() {
+  const sets = [
+    { el: 'hair-colors',  key: 'hairColor',  colors: ['#1e1b18', '#7e22ce', '#dc2626', '#facc15', '#e2e8f0', '#22c55e'] },
+    { el: 'eye-colors',   key: 'eyeColor',   colors: ['#16a34a', '#0284c7', '#dc2626', '#9333ea', '#f59e0b'] },
+    { el: 'skin-colors',  key: 'skinColor',  colors: ['#ffdfc4', '#f1c27d', '#c68642', '#8d5524'] },
+    { el: 'shirt-colors', key: 'shirtColor', colors: ['#ef4444', '#22c55e', '#3b82f6', '#a855f7', '#f59e0b', '#1e293b'] },
+    { el: 'pant-colors',  key: 'pantColor',  colors: ['#334155', '#1e293b', '#78350f', '#15803d', '#be185d'] },
+    { el: 'shoe-colors',  key: 'shoeColor',  colors: ['#dc2626', '#1e293b', '#f8fafc', '#d97706', '#16a34a'] }
+  ];
+  sets.forEach(s => {
+    const container = document.getElementById(s.el);
+    container.innerHTML = '';
+    s.colors.forEach(c => {
+      const b = document.createElement('button');
+      b.className = 'w-5 h-5 rounded-full border border-white/80 cursor-pointer hover:scale-110 transition';
+      b.style.backgroundColor = c;
+      b.onclick = () => updateCharAppearance(s.key, c);
+      container.appendChild(b);
+    });
+  });
+}
+
+// Elements & Fusions Modal
+function openElementsModal() {
+  renderElementsModal();
+  openModal('elements-modal');
+}
+
+function renderElementsModal() {
+  const stats = computePlayerCombatStats();
+  document.getElementById('active-fusion-display').textContent = `${stats.info.icon} ${stats.info.name} (Lv.${stats.info.level})`;
+  document.getElementById('stat-basic-dmg').textContent = stats.basicDmg;
+  document.getElementById('stat-skill-dmg').textContent = stats.skillDmg;
+  document.getElementById('stat-ult-dmg').textContent = stats.ultDmg;
+
+  const passives = [];
+  if (hasElementTrait('wind') || GameState.activeElementId === 'cloud') passives.push('🪽 Sky Flight');
+  if (hasElementTrait('thunder')) passives.push('⚡ Fast Speed');
+  if (hasElementTrait('fire')) passives.push('🔥 +30% Damage');
+  if (hasElementTrait('water')) passives.push('💧 Invisibility');
+  if (hasElementTrait('earth')) passives.push('🪨 Strong Tank Defense');
+  document.getElementById('active-passives-display').textContent = 'Active Passives: ' + (passives.join(' • ') || 'None');
+
+  // Base Elements List
+  const baseList = document.getElementById('base-elements-list');
+  baseList.innerHTML = '';
+  Object.values(BASE_ELEMENTS).forEach(el => {
+    const lv = GameState.elements[el.id];
+    const unlocked = lv > 0;
+    const upgCost = lv * 100;
+    const card = document.createElement('div');
+    card.className = `p-3 rounded-2xl border ${unlocked ? 'border-emerald-300/70 bg-emerald-900/60' : 'border-slate-700 bg-slate-900/60 opacity-65'} text-center flex flex-col justify-between`;
+    card.innerHTML = `
+      <div>
+        <div class="text-2xl">${el.icon}</div>
+        <div class="text-xs font-bold mt-1">${el.name}</div>
+        <div class="text-[11px] text-amber-300 font-bold">${unlocked ? `Lv.${lv} / 5` : 'Locked'}</div>
+      </div>
+      <div class="mt-2 space-y-1">
+        ${unlocked ? `<button onclick="selectActiveElement('${el.id}')" class="w-full py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[10px] font-bold cursor-pointer">Equip</button>` : ''}
+        ${unlocked && lv < 5 ? `<button onclick="upgradeElement('${el.id}', ${upgCost})" class="w-full py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-[10px] font-bold cursor-pointer">Up (${upgCost}G)</button>` : ''}
+      </div>
+    `;
+    baseList.appendChild(card);
+  });
+
+  // Fusion Recipes List
+  const fusionList = document.getElementById('fusion-recipes-list');
+  fusionList.innerHTML = '';
+  FUSION_ELEMENTS.forEach(f => {
+    const canUse = f.req.every(r => GameState.elements[r] > 0);
+    const isEquipped = GameState.activeElementId === f.id;
+    const card = document.createElement('div');
+    card.className = `p-3 rounded-2xl border ${isEquipped ? 'border-amber-300 bg-emerald-700/70' : canUse ? 'border-emerald-400/60 bg-emerald-900/50' : 'border-slate-700 bg-slate-950/50 opacity-60'}`;
+    card.innerHTML = `
+      <div class="flex items-center justify-between">
+        <span class="font-bold text-sm">${f.icon} ${f.name}</span>
+        ${canUse
+          ? `<button onclick="selectActiveElement('${f.id}')" class="px-2.5 py-1 rounded-lg ${isEquipped ? 'bg-amber-500 text-black' : 'bg-emerald-600 text-white'} text-[10px] font-extrabold cursor-pointer">${isEquipped ? 'EQUIPPED' : 'ACTIVATE'}</button>`
+          : `<span class="text-[10px] text-slate-400">Need ${f.req.map(r => BASE_ELEMENTS[r].icon).join('+')}</span>`
+        }
+      </div>
+      <p class="text-[11px] text-emerald-200 mt-1">${f.desc}</p>
+    `;
+    fusionList.appendChild(card);
+  });
+}
+
+function selectActiveElement(id) {
+  SoundEngine.playSkill();
+  GameState.activeElementId = id;
+  if (auraMesh) auraMesh.material.color.setHex(getElementColor(id));
+  renderElementsModal();
+  updateHUD();
+}
+
+function upgradeElement(id, cost) {
+  if (GameState.gold < cost) {
+    showToast(`🪙 Need ${cost} Gold to upgrade!`, 'border-red-400 text-red-200');
+    return;
+  }
+  GameState.gold -= cost;
+  GameState.elements[id] = Math.min(5, GameState.elements[id] + 1);
+  SoundEngine.playPickup();
+  showToast(`⬆️ Upgraded ${BASE_ELEMENTS[id].name} to Lv.${GameState.elements[id]}! (+25 DMG, -0.5s CD)`, 'border-amber-300 text-amber-200');
+  renderElementsModal();
+  updateHUD();
+}
+
+// Shop Modal
+function openShopModal() {
+  renderShopModal();
+  openModal('shop-modal');
+}
+
+function renderShopModal() {
+  document.getElementById('shop-gold-display').textContent = `${GameState.gold}G`;
+
+  const wGrid = document.getElementById('shop-weapons-grid');
+  wGrid.innerHTML = '';
+  SHOP_WEAPONS.forEach(w => {
+    const owned = GameState.ownedWeapons.includes(w.id);
+    const equipped = GameState.weapon.id === w.id;
+    const div = document.createElement('div');
+    div.className = 'p-3 rounded-2xl bg-emerald-950/70 border border-emerald-500/30 flex items-center justify-between';
+    div.innerHTML = `
+      <div>
+        <div class="font-bold text-sm">${w.icon} ${w.name}</div>
+        <div class="text-xs text-amber-300">+${w.dmg} Base DMG</div>
+      </div>
+      <button onclick="buyOrEquipWeapon('${w.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${equipped ? 'bg-amber-500 text-black' : owned ? 'bg-emerald-600 text-white' : 'emerald-btn text-white'}">
+        ${equipped ? 'Equipped' : owned ? 'Equip' : `${w.price}G`}
+      </button>
+    `;
+    wGrid.appendChild(div);
+  });
+
+  const aGrid = document.getElementById('shop-armor-grid');
+  aGrid.innerHTML = '';
+  SHOP_ARMOR.forEach(a => {
+    const owned = GameState.ownedArmors.includes(a.id);
+    const div = document.createElement('div');
+    div.className = 'p-3 rounded-2xl bg-emerald-950/70 border border-emerald-500/30 flex flex-col justify-between';
+    div.innerHTML = `
+      <div>
+        <div class="font-bold text-xs">${a.icon} ${a.name}</div>
+        <div class="text-[11px] text-rose-300">+${a.hpBonus} Max HP</div>
+      </div>
+      <button onclick="buyArmor('${a.id}')" class="mt-2 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${owned ? 'bg-slate-700 text-slate-300' : 'emerald-btn text-white'}">
+        ${owned ? 'Owned' : `${a.price}G`}
+      </button>
+    `;
+    aGrid.appendChild(div);
+  });
+
+  const fGrid = document.getElementById('shop-food-grid');
+  fGrid.innerHTML = '';
+  SHOP_FOOD.forEach(f => {
+    const div = document.createElement('div');
+    div.className = 'p-3 rounded-2xl bg-emerald-950/70 border border-emerald-500/30 flex flex-col justify-between';
+    div.innerHTML = `
+      <div>
+        <div class="font-bold text-xs">${f.icon} ${f.name}</div>
+        <div class="text-[11px] text-emerald-300">+${f.heal >= 9999 ? 'Full' : f.heal} HP / +${f.en} EN</div>
+      </div>
+      <button onclick="buyFood('${f.id}')" class="mt-2 py-1.5 rounded-xl text-xs font-bold amber-btn text-white cursor-pointer">
+        Buy ×10 (${f.price}G)
+      </button>
+    `;
+    fGrid.appendChild(div);
+  });
+}
+
+function buyOrEquipWeapon(id) {
+  const w = SHOP_WEAPONS.find(x => x.id === id);
+  if (!GameState.ownedWeapons.includes(id)) {
+    if (GameState.gold < w.price) return showToast('🪙 Not enough Gold!', 'border-red-400 text-red-200');
+    GameState.gold -= w.price;
+    GameState.ownedWeapons.push(id);
+    addItem('w_' + id, 1);
+    SoundEngine.playPickup();
+  } else {
+    SoundEngine.playClick();
+  }
+  GameState.weapon = w;
+  document.getElementById('weapon-icon').textContent = w.icon;
+  buildPlayerAvatar();
+  renderShopModal();
+  updateHUD();
+}
+
+function buyArmor(id) {
+  if (GameState.ownedArmors.includes(id)) return;
+  const a = SHOP_ARMOR.find(x => x.id === id);
+  if (GameState.gold < a.price) return showToast('🪙 Not enough Gold!', 'border-red-400 text-red-200');
+  GameState.gold -= a.price;
+  GameState.ownedArmors.push(id);
+  GameState.maxHp += a.hpBonus;
+  GameState.hp = Math.min(GameState.maxHp, GameState.hp + a.hpBonus);
+  SoundEngine.playPickup();
+  showToast(`🛡️ Equipped ${a.name}! Max HP +${a.hpBonus}`, 'border-emerald-300 text-emerald-200');
+  renderShopModal();
+  updateHUD();
+}
+
+
+// Settings Helpers
+function setControllerMode(mode) {
+  SoundEngine.playClick();
+  GameState.controllerMode = mode;
+  ['auto', 'pc', 'touch'].forEach(m => {
+    document.getElementById('ctrl-' + m).className = m === mode
+      ? 'py-2 px-2 rounded-xl border border-emerald-300 bg-emerald-600/60 font-bold cursor-pointer'
+      : 'py-2 px-2 rounded-xl border border-emerald-700 bg-emerald-950/60 font-bold cursor-pointer';
+  });
+  updateControllerVisibility();
+}
+
+function updateControllerVisibility() {
+  const joy = document.getElementById('touch-joystick-zone');
+  if (GameState.controllerMode === 'pc') joy.classList.add('hidden');
+  else joy.classList.remove('hidden');
+}
+
+function toggleFullBodyShowcase() {
+  SoundEngine.playClick();
+  GameState.fullBodyCam = !GameState.fullBodyCam;
+  document.getElementById('showcase-btn').textContent = `🧍 Full-Body Cam: ${GameState.fullBodyCam ? 'ON' : 'OFF'}`;
+}
+
+function toggleFullscreen() {
+  SoundEngine.playClick();
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  } else {
+    document.exitFullscreen().catch(() => {});
+  }
+}
+
+function cycleGraphicsQuality() {
+  SoundEngine.playClick();
+  const order = ['ULTRA', 'MEDIUM', 'LOW'];
+  const next = order[(order.indexOf(GameState.graphicsQuality) + 1) % order.length];
+  GameState.graphicsQuality = next;
+  dirLight.castShadow = next !== 'LOW';
+  renderer.setPixelRatio(next === 'ULTRA' ? Math.min(window.devicePixelRatio, 2) : next === 'MEDIUM' ? 1.25 : 0.85);
+  document.getElementById('gfx-quality-btn').textContent = `✨ Graphics & Shadows: ${next}`;
+}
+
+// -------------------- 13. RADAR MINIMAP & FULL 1000m MAP RENDERER --------------------
+function openFullMap() {
+  openModal('fullmap-modal');
+  drawMapCanvas(document.getElementById('fullmap-canvas'), false);
+}
+
+function drawMapCanvas(canvas, isRadar) {
+  if (!canvas || !playerGroup) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  // Background Grass
+  ctx.fillStyle = '#166534';
+  ctx.fillRect(0, 0, w, h);
+
+  const scale = isRadar ? 0.42 : (w / WORLD_SIZE);
+  const cx = w / 2;
+  const cy = h / 2;
+  const refX = isRadar ? playerGroup.position.x : 0;
+  const refZ = isRadar ? playerGroup.position.z : 0;
+
+  const toCanvas = (wx, wz) => ({
+    x: cx + (wx - refX) * scale,
+    y: cy + (wz - refZ) * scale
+  });
+
+  // Draw Winding River
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = isRadar ? 7 : 10;
+  ctx.beginPath();
+  for (let z = -480; z <= 480; z += 20) {
+    const rx = Math.sin(z * 0.025) * 28;
+    const p = toCanvas(rx, z);
+    if (z === -480) ctx.moveTo(p.x, p.y);
+    else ctx.lineTo(p.x, p.y);
+  }
+  ctx.stroke();
+
+  // Draw Cabin Shop (x: 26, z: -20)
+  const shopP = toCanvas(26, -20);
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(shopP.x - 4, shopP.y - 4, 8, 8);
+
+  // Draw Flowergirl
+  const fg = npcs.find(n => n.id === 'flowergirl');
+  if (fg) {
+    const fp = toCanvas(fg.mesh.position.x, fg.mesh.position.z);
+    ctx.fillStyle = '#f472b6';
+    ctx.beginPath(); ctx.arc(fp.x, fp.y, 4.5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Draw Story Beacon
+  if (GameState.mode === 'story' && GameState.chapter <= 5) {
+    const ch = STORY_CHAPTERS[GameState.chapter - 1];
+    const sp = toCanvas(ch.loc.x, ch.loc.z);
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.arc(sp.x, sp.y, 6, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Draw Devils
+  enemies.forEach(e => {
+    const ep = toCanvas(e.mesh.position.x, e.mesh.position.z);
+    ctx.fillStyle = e.type === 'easy' ? '#c084fc' : e.type === 'medium' ? '#a3e635' : '#ef4444';
+    ctx.beginPath(); ctx.arc(ep.x, ep.y, e.type === 'hard' || e.type === 'bomb_boss' ? 5 : 3.2, 0, Math.PI * 2); ctx.fill();
+  });
+
+  // Draw Player Arrow
+  const pp = toCanvas(playerGroup.position.x, playerGroup.position.z);
+  ctx.save();
+  ctx.translate(pp.x, pp.y);
+  ctx.rotate(-playerGroup.rotation.y);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(0, 7);
+  ctx.lineTo(-5, -5);
+  ctx.lineTo(5, -5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  if (!isRadar) {
+    document.getElementById('fullmap-coords').textContent =
+      `Position: (${Math.round(playerGroup.position.x)}m, ${Math.round(playerGroup.position.z)}m) • ${GameState.steps} / 2000 Steps`;
+  }
+}
+
+// -------------------- 14. HUD & INPUT HANDLING --------------------
+function updateHUD() {
+  document.getElementById('hud-hp-text').textContent = `${Math.ceil(GameState.hp)} / ${GameState.maxHp}`;
+  document.getElementById('hud-hp-bar').style.width = `${(GameState.hp / GameState.maxHp) * 100}%`;
+
+  document.getElementById('hud-en-text').textContent = `${Math.floor(GameState.energy)} / ${GameState.maxEnergy}`;
+  document.getElementById('hud-en-bar').style.width = `${(GameState.energy / GameState.maxEnergy) * 100}%`;
+
+  document.getElementById('hud-gold').textContent = GameState.gold;
+  document.getElementById('hud-steps').textContent = GameState.steps;
+
+  const info = getElementInfo(GameState.activeElementId);
+  document.getElementById('hud-active-el-badge').textContent = `${info.icon} ${info.name} Lv.${info.level}`;
+  document.getElementById('skill1-icon').textContent = info.icon;
+
+  syncSkillButtons();
+
+  // Passive Action Buttons
+  const flyBtn = document.getElementById('btn-passive-fly');
+  if (hasElementTrait('wind') || GameState.activeElementId === 'cloud') flyBtn.classList.remove('hidden');
+  else flyBtn.classList.add('hidden');
+
+  const invisBtn = document.getElementById('btn-passive-invis');
+  if (hasElementTrait('water')) invisBtn.classList.remove('hidden');
+  else invisBtn.classList.add('hidden');
+
+  // Fishing button near Pier (x ~ -38, z ~ 35)
+  const fishBtn = document.getElementById('btn-fish-action');
+  if (playerGroup && Math.hypot(playerGroup.position.x + 36, playerGroup.position.z - 35) < 16) {
+    fishBtn.classList.remove('hidden');
+  } else {
+    fishBtn.classList.add('hidden');
+  }
+
+  // Story Mission Box under Minimap
+  const missionBox = document.getElementById('mission-tracker-box');
+  if (GameState.mode === 'survival') {
+    document.getElementById('mission-chapter-badge').textContent = 'SURVIVAL MODE';
+    document.getElementById('mission-title').textContent = 'Endless Island Survival';
+    document.getElementById('mission-desc').textContent = 'Hunt Easy/Medium/Hard Devils, collect elements & upgrade to Lv.5!';
+    document.getElementById('mission-choice-btns').classList.add('hidden');
+  } else if (GameState.chapter <= 5) {
+    const ch = STORY_CHAPTERS[GameState.chapter - 1];
+    const dist = playerGroup ? Math.round(Math.hypot(playerGroup.position.x - ch.loc.x, playerGroup.position.z - ch.loc.z)) : 0;
+    document.getElementById('mission-chapter-badge').textContent = `Chapter ${ch.num} / 5`;
+    document.getElementById('mission-dist').textContent = `${dist}m away`;
+    document.getElementById('mission-title').textContent = ch.title;
+    document.getElementById('mission-desc').textContent = GameState.storyAccepted ? ch.desc : 'Free Hunt active. Click Accept Story anytime to resume!';
+    document.getElementById('mission-choice-btns').classList.remove('hidden');
+  } else {
+    document.getElementById('mission-chapter-badge').textContent = 'STORY COMPLETE';
+    document.getElementById('mission-title').textContent = GameState.endingChoice === 'stay' ? '🌸 Guardian With Flowergirl' : '⛵ Hero Beyond the Horizon';
+    document.getElementById('mission-desc').textContent = 'All 5 chapters finished! Continue exploring in Survival Mode.';
+    document.getElementById('mission-choice-btns').classList.add('hidden');
+  }
+}
+
+function setupInputListeners() {
+  window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (GameState.screen !== 'playing') return;
+    if (e.code === 'KeyJ') triggerBasicAttack();
+    if (e.code === 'KeyK') triggerSkill(0);
+    if (e.code === 'KeyL') triggerSkill(1);
+    if (/^Digit[1-9]$/.test(e.code)) useQuick(+e.code.slice(5) - 1);
+    if (e.code === 'Digit0') toggleInventory();
+    if (e.code === 'Escape' && invOpen) toggleInventory();
+    const skIdx = ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyN'].indexOf(e.code);
+    if (skIdx >= 0) triggerSkill(skIdx);
+    if (e.code === 'KeyR') triggerUltimate();
+    if (e.code === 'KeyM') openFullMap();
+    if (e.code === 'Space') toggleFlight();
+  });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  // Camera Orbit Drag
+  const canvas = document.getElementById('game-canvas');
+  canvas.addEventListener('mousedown', e => {
+    isDraggingOrbit = true;
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+  });
+  window.addEventListener('mousemove', e => {
+    if (!isDraggingOrbit) return;
+    const dx = e.clientX - lastMouseX;
+    const dy = e.clientY - lastMouseY;
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+    if (GameState.screen === 'editor') {
+      playerGroup.rotation.y += dx * 0.015;
+    } else {
+      camYaw -= dx * 0.007;
+      camPitch = Math.max(0.12, Math.min(1.15, camPitch + dy * 0.006));
+    }
+  });
+  window.addEventListener('mouseup', () => { isDraggingOrbit = false; });
+
+  // Touch Virtual Joystick
+  const joyZone = document.getElementById('touch-joystick-zone');
+  const joyKnob = document.getElementById('touch-joystick-knob');
+  let joyActive = false;
+
+  const updateJoy = (clientX, clientY) => {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width * 0.36;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    joyVec.x = dx / maxR;
+    joyVec.y = dy / maxR;
+  };
+
+  joyZone.addEventListener('touchstart', e => {
+    e.preventDefault();
+    joyActive = true;
+    updateJoy(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: false });
+  joyZone.addEventListener('touchmove', e => {
+    e.preventDefault();
+    if (joyActive) updateJoy(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: false });
+  const resetJoy = () => {
+    joyActive = false;
+    joyVec = { x: 0, y: 0 };
+    joyKnob.style.transform = 'translate(0px, 0px)';
+  };
+  joyZone.addEventListener('touchend', resetJoy);
+  joyZone.addEventListener('touchcancel', resetJoy);
+}
+
+function onWindowResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+// -------------------- 15. MAIN GAME LOOP (ENERGY REGEN, MOVEMENT, AI, CAMERA) --------------------
+let energyRegenTimer = 0;
+let stepAccumulator = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.getElapsedTime();
+
+  if (GameState.screen === 'home') {
+    // Rotating scenic 3D island camera on Home Screen
+    const r = 68;
+    camera.position.set(Math.cos(elapsed * 0.16) * r, 28, Math.sin(elapsed * 0.16) * r);
+    camera.lookAt(6, 4, -4);
+    renderer.render(scene, camera);
+    return;
+  }
+
+  if (GameState.screen === 'editor') {
+    // Full-body 3D turntable camera
+    const pos = playerGroup.position;
+    camera.position.set(pos.x, pos.y + 2.0, pos.z + 5.6);
+    camera.lookAt(pos.x, pos.y + 1.85, pos.z);
+    renderer.render(scene, camera);
+    return;
+  }
+
+  // --- PLAYING MODE ---
+  // 1. Energy Regeneration: +1 Energy every 2 seconds (max 100)
+  energyRegenTimer += dt;
+  if (energyRegenTimer >= 2.0) {
+    energyRegenTimer -= 2.0;
+    if (GameState.energy < GameState.maxEnergy) {
+      GameState.energy = Math.min(GameState.maxEnergy, GameState.energy + 1);
+    }
+  }
+
+  // 2. Cooldown Ticks (one cooldown per skill slot)
+  for (let i = 0; i < 5; i++) {
+    if (GameState.skillCooldowns[i] > 0) GameState.skillCooldowns[i] = Math.max(0, GameState.skillCooldowns[i] - dt);
+    const cdEl = document.getElementById('sk-cd-' + i);
+    if (cdEl) {
+      if (GameState.skillCooldowns[i] > 0) { cdEl.classList.remove('hidden'); cdEl.classList.add('flex'); cdEl.textContent = Math.ceil(GameState.skillCooldowns[i]) + 's'; }
+      else { cdEl.classList.add('hidden'); cdEl.classList.remove('flex'); }
+    }
+  }
+  updateBuffVisuals(dt, elapsed);
+  tickAddons(dt, elapsed);
+  if (GameState.ultimateCooldown > 0) {
+    GameState.ultimateCooldown = Math.max(0, GameState.ultimateCooldown - dt);
+    const uEl = document.getElementById('ult-cd');
+    if (GameState.ultimateCooldown > 0) {
+      uEl.classList.remove('hidden'); uEl.classList.add('flex');
+      uEl.textContent = Math.ceil(GameState.ultimateCooldown) + 's';
+    } else {
+      uEl.classList.add('hidden'); uEl.classList.remove('flex');
+    }
+  }
+
+  // 3. Player Movement & Step Counter (1000m = 2000 steps -> 0.5m per step)
+  const wsSign = GameState.classicWS ? 1 : -1;   // default: S = forward, W = backward
+  let ix = joyVec.x, fi = -joyVec.y;
+  if (keys['KeyW']) fi += wsSign;
+  if (keys['KeyS']) fi -= wsSign;
+  if (keys['ArrowUp']) fi += 1;
+  if (keys['ArrowDown']) fi -= 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
+  let moveX = -ix, moveZ = fi;   // camera-relative: forward = away from the camera, right = screen right
+
+  const moveLen = Math.hypot(moveX, moveZ);
+  if (moveLen > 0.05) {
+    moveX /= Math.max(1, moveLen);
+    moveZ /= Math.max(1, moveLen);
+
+    // Camera-relative direction
+    const sinY = Math.sin(camYaw);
+    const cosY = Math.cos(camYaw);
+    const worldDirX = moveX * cosY + moveZ * sinY;
+    const worldDirZ = -moveX * sinY + moveZ * cosY;
+
+    // Thunder element grants +45% speed
+    const baseSpeed = hasElementTrait('thunder') ? 21 : 14.5;
+    const stepDist = baseSpeed * dt;
+
+    playerGroup.position.x = Math.max(-470, Math.min(470, playerGroup.position.x + worldDirX * stepDist));
+    playerGroup.position.z = Math.max(-470, Math.min(470, playerGroup.position.z + worldDirZ * stepDist));
+    playerGroup.rotation.y = Math.atan2(worldDirX, worldDirZ);
+
+    // Track distance & steps (1 step = 0.5m -> 2000 steps = 1000m)
+    GameState.distanceMeters += stepDist;
+    GameState.steps = Math.floor(GameState.distanceMeters / 0.5);
+    stepAccumulator += stepDist;
+    if (stepAccumulator >= 1.8) {
+      stepAccumulator = 0;
+      if (!GameState.isFlying) SoundEngine.playStep();
+    }
+
+    // Limb Walk Animation
+    const swing = Math.sin(elapsed * 12) * 0.55;
+    playerParts.leftLeg.rotation.x = swing;
+    playerParts.rightLeg.rotation.x = -swing;
+    playerParts.leftArm.rotation.x = -swing * 0.7;
+  } else {
+    playerParts.leftLeg.rotation.x *= 0.85;
+    playerParts.rightLeg.rotation.x *= 0.85;
+    playerParts.leftArm.rotation.x *= 0.85;
+  }
+
+  // Ground vs Flight Altitude
+  const groundY = getTerrainHeight(playerGroup.position.x, playerGroup.position.z);
+  const targetY = GameState.isFlying ? groundY + 9.5 + Math.sin(elapsed * 3) * 0.4 : groundY;
+  playerGroup.position.y += (targetY - playerGroup.position.y) * 0.15;
+
+  // Weapon Swing Animation
+  if (swingAnimTimer > 0) {
+    swingAnimTimer -= dt;
+    playerParts.rightArmPivot.rotation.x = -Math.sin((1 - swingAnimTimer / 0.3) * Math.PI) * 1.9;
+  } else {
+    playerParts.rightArmPivot.rotation.x *= 0.8;
+  }
+
+  // Aura Pulse
+  if (auraMesh) auraMesh.rotation.z += dt * 1.8;
+
+  // 4. Projectiles & Particles Update
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const p = projectiles[i];
+    p.life -= dt;
+    p.mesh.position.addScaledVector(p.dir, p.speed * dt);
+    p.mesh.rotation.y += dt * 8;
+
+    let hit = false;
+    for (const enemy of enemies) {
+      if (enemy.mesh.position.distanceTo(p.mesh.position) < (p.isSkill ? 3.5 : 2.2)) {
+        damageEnemy(enemy, p.dmg, p.isSkill);
+        SoundEngine.playHit();
+        hit = true;
+        break;
+      }
+    }
+    if (hit || p.life <= 0) {
+      scene.remove(p.mesh);
+      projectiles.splice(i, 1);
+    }
+  }
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.life -= dt;
+    pt.mesh.position.addScaledVector(pt.vel, dt);
+    pt.vel.y -= 18 * dt;
+    pt.mesh.scale.setScalar(Math.max(0.01, pt.life));
+    if (pt.life <= 0) {
+      scene.remove(pt.mesh);
+      particles.splice(i, 1);
+    }
+  }
+
+  // 5. NPC Gentle Idle & Flowergirl Companion Follow in Chapter 3
+  npcs.forEach(npc => {
+    if (npc.id === 'flowergirl' && GameState.mode === 'story' && GameState.chapter === 3 && GameState.storyAccepted) {
+      const toPlayer = playerGroup.position.clone().sub(npc.mesh.position);
+      toPlayer.y = 0;
+      if (toPlayer.length() > 4.2) {
+        toPlayer.normalize();
+        npc.mesh.position.addScaledVector(toPlayer, 11 * dt);
+        npc.mesh.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
+      }
+      npc.mesh.position.y = getTerrainHeight(npc.mesh.position.x, npc.mesh.position.z);
+    } else if (npc.phase !== undefined) {
+      npc.mesh.position.y = getTerrainHeight(npc.homeX, npc.homeZ) + Math.abs(Math.sin(elapsed * 2 + npc.phase)) * 0.15;
+    }
+  });
+
+  // 6. Devil AI: wind-up, telegraphed cone, dodgeable strike
+  enemies.forEach(enemy => updateEnemyAI(enemy, dt));
+
+  // 7. Story Beacon Auto-Prompt when Player Walks Inside
+  if (GameState.mode === 'story' && GameState.storyAccepted && GameState.storyState === 'intro' && GameState.chapter <= 5) {
+    const ch = STORY_CHAPTERS[GameState.chapter - 1];
+    if (Math.hypot(playerGroup.position.x - ch.loc.x, playerGroup.position.z - ch.loc.z) < 9) {
+      openStoryDialogue(ch);
+      GameState.storyState = 'prompted';
+    }
+  }
+
+  // 8. Third-Person Follow Camera + Directional Shadow Tracking
+  const camDist = GameState.fullBodyCam ? 8.5 : 14.5;
+  const camHeight = GameState.fullBodyCam ? 3.2 : 7.2;
+  const desiredCamX = playerGroup.position.x - Math.sin(camYaw) * camDist;
+  const desiredCamZ = playerGroup.position.z - Math.cos(camYaw) * camDist;
+  const desiredCamY = playerGroup.position.y + camHeight + camPitch * 6;
+
+  camera.position.lerp(new THREE.Vector3(desiredCamX, desiredCamY, desiredCamZ), 0.14);
+  if (camShake > 0) { camShake = Math.max(0, camShake - dt * 1.6); camera.position.x += (Math.random() - .5) * camShake * 1.4; camera.position.y += (Math.random() - .5) * camShake * 1.4; }
+  camera.lookAt(playerGroup.position.x, playerGroup.position.y + 2.1, playerGroup.position.z);
+
+  dirLight.position.set(playerGroup.position.x + 80, playerGroup.position.y + 140, playerGroup.position.z + 65);
+  dirLight.target.position.copy(playerGroup.position);
+
+  // Update Radar Minimap & HUD
+  drawMapCanvas(document.getElementById('minimap-canvas'), true);
+  updateHUD();
+
+  renderer.render(scene, camera);
+}
+
+// ==================== v3 ADD-ONS: inventory, save slots, telegraphed attacks, loot, ambient ====================
+const $g = id => document.getElementById(id);
+GameState.classicWS = false;
+GameState.shield = null;
+GameState.loot = null;
+const SHOP_SHIELDS = [
+  { id: 'wood',   name: 'Wooden Shield', icon: '🛡️', block: 0.15, price: 80 },
+  { id: 'iron',   name: 'Iron Shield',   icon: '🔰', block: 0.30, price: 250 },
+  { id: 'knight', name: 'Knight Shield', icon: '🏰', block: 0.45, price: 600 }
+];
+const ITEMS = {};
+SHOP_FOOD.forEach(f => ITEMS[f.id] = { name: f.name, icon: f.icon, type: 'food', heal: f.heal, en: f.en, max: 10 });
+SHOP_WEAPONS.forEach(w => ITEMS['w_' + w.id] = { name: w.name, icon: w.icon, type: 'weapon', ref: w.id, max: 1 });
+SHOP_SHIELDS.forEach(s => ITEMS['s_' + s.id] = { name: s.name, icon: s.icon, type: 'shield', ref: s.id, max: 1 });
+
+function newInventory() {
+  const inv = { bag: Array(20).fill(null), quick: Array(9).fill(null) };   // 20 backpack slots + 9 quick slots
+  inv.quick[0] = { id: 'fruit', qty: 10 }; inv.quick[1] = { id: 'steak', qty: 10 };
+  inv.quick[2] = { id: 'veg', qty: 10 };   inv.quick[3] = { id: 'w_stick', qty: 1 };
+  return inv;
+}
+GameState.inv = newInventory();
+
+function freeCapacity(id) {
+  const max = ITEMS[id].max; let cap = 0;
+  [GameState.inv.bag, GameState.inv.quick].forEach(L => L.forEach(s => { if (!s) cap += max; else if (s.id === id) cap += max - s.qty; }));
+  return cap;
+}
+function addItem(id, qty) {
+  const max = ITEMS[id].max;
+  [GameState.inv.quick, GameState.inv.bag].forEach(L => L.forEach(s => { if (qty > 0 && s && s.id === id && s.qty < max) { const m = Math.min(max - s.qty, qty); s.qty += m; qty -= m; } }));
+  [GameState.inv.bag, GameState.inv.quick].forEach(L => { for (let i = 0; i < L.length && qty > 0; i++) if (!L[i]) { const m = Math.min(max, qty); L[i] = { id, qty: m }; qty -= m; } });
+  renderHotbar(); if (invOpen) renderInventory();
+  return qty;   // leftover that did not fit
+}
+function equipWeaponRef(ref) {
+  const w = SHOP_WEAPONS.find(x => x.id === ref); if (!w) return;
+  GameState.weapon = w; if (!GameState.ownedWeapons.includes(ref)) GameState.ownedWeapons.push(ref);
+  const wi = $g('weapon-icon'); if (wi) wi.textContent = w.icon;
+  buildPlayerAvatar(); SoundEngine.playClick(); showToast(`${w.icon} Equipped ${w.name}`, 'border-amber-300 text-amber-200'); renderHotbar(); updateHUD();
+}
+function equipShieldRef(ref) {
+  GameState.shield = GameState.shield === ref ? null : ref;
+  SoundEngine.playClick(); showToast(GameState.shield ? `🛡️ Shield equipped (-${Math.round(SHOP_SHIELDS.find(s => s.id === ref).block * 100)}% damage)` : 'Shield removed', 'border-sky-300 text-sky-200'); renderHotbar();
+}
+function useItemAt(area, i) {
+  const L = GameState.inv[area], s = L[i]; if (!s) return;
+  const it = ITEMS[s.id];
+  if (it.type === 'food') {
+    if (GameState.hp >= GameState.maxHp && GameState.energy >= GameState.maxEnergy) return showToast('Already full of HP and energy', 'border-slate-300 text-slate-200');
+    GameState.hp = Math.min(GameState.maxHp, GameState.hp + it.heal);
+    GameState.energy = Math.min(GameState.maxEnergy, GameState.energy + it.en);
+    s.qty--; if (s.qty <= 0) L[i] = null;
+    SoundEngine.playPickup(); showToast(`${it.icon} Ate ${it.name}: +${it.heal} HP, +${it.en} EN`, 'border-emerald-300 text-emerald-200');
+    if (playerGroup) spawnFloatingDamage(playerGroup.position.clone().add(new THREE.Vector3(0, 3.2, 0)), `+${it.heal}`, '#6dff8a', false);
+  } else if (it.type === 'weapon') equipWeaponRef(it.ref);
+  else if (it.type === 'shield') equipShieldRef(it.ref);
+  renderHotbar(); if (invOpen) renderInventory(); updateHUD();
+}
+const useQuick = i => { if (GameState.screen === 'playing') useItemAt('quick', i); };
+
+// ---- hotbar (9 quick-access slots) ----
+function renderHotbar() {
+  const hb = $g('hotbar'); if (!hb) return;
+  hb.innerHTML = '';
+  GameState.inv.quick.forEach((s, i) => {
+    const it = s && ITEMS[s.id];
+    const on = it && ((it.type === 'weapon' && GameState.weapon.id === it.ref) || (it.type === 'shield' && GameState.shield === it.ref));
+    const b = document.createElement('button');
+    b.className = 'relative rounded-xl border-2 text-white cursor-pointer ' + (on ? 'border-amber-300 bg-emerald-600/80' : 'border-emerald-300/50 bg-emerald-950/75');
+    b.style.cssText = 'width:42px;height:42px;font-size:20px;line-height:1';
+    b.innerHTML = `<span style="position:absolute;left:3px;top:0;font-size:9px;opacity:.8">${i + 1}</span>${it ? it.icon : ''}${s && s.qty > 1 ? `<span style="position:absolute;right:3px;bottom:0;font-size:10px;font-weight:700">${s.qty}</span>` : ''}`;
+    b.onclick = () => useQuick(i);
+    hb.appendChild(b);
+  });
+}
+
+// ---- inventory window (key 0) ----
+let invOpen = false, invSel = null;
+function ensureInvModal() {
+  let m = $g('inv-modal'); if (m) return m;
+  m = document.createElement('div'); m.id = 'inv-modal';
+  m.className = 'fixed inset-0 hidden items-center justify-center bg-black/60 p-3'; m.style.zIndex = 55;
+  m.innerHTML = `<div class="emerald-glass rounded-3xl p-5 text-white max-w-xl w-full" style="max-height:92vh;overflow-y:auto">
+    <div class="flex justify-between items-center mb-3"><h2 class="text-2xl font-bold text-emerald-200">🎒 Inventory</h2>
+    <button onclick="toggleInventory()" class="w-9 h-9 rounded-xl bg-red-500/80 font-bold cursor-pointer">✕</button></div>
+    <div id="inv-body"></div></div>`;
+  document.body.appendChild(m); return m;
+}
+function toggleInventory() {
+  if (GameState.screen !== 'playing') return;
+  invOpen = !invOpen; const m = ensureInvModal();
+  m.classList.toggle('hidden', !invOpen); m.classList.toggle('flex', invOpen);
+  if (invOpen) { invSel = null; renderInventory(); } SoundEngine.playClick();
+}
+function invClick(area, i) {
+  const arr = GameState.inv[area];
+  if (!invSel) { if (arr[i]) invSel = { area, i }; }
+  else {
+    const sa = GameState.inv[invSel.area], si = invSel.i;
+    if (invSel.area === area && si === i) invSel = null;
+    else {
+      const a = sa[si], b = arr[i];
+      if (a && b && a.id === b.id && ITEMS[a.id].max > 1) { const mv = Math.min(ITEMS[b.id].max - b.qty, a.qty); b.qty += mv; a.qty -= mv; if (a.qty <= 0) sa[si] = null; }
+      else { sa[si] = b; arr[i] = a; }
+      invSel = null;
+    }
+  }
+  renderInventory(); renderHotbar();
+}
+function renderInventory() {
+  const body = $g('inv-body'); if (!body) return;
+  const slot = (area, i) => {
+    const s = GameState.inv[area][i], it = s && ITEMS[s.id], sel = invSel && invSel.area === area && invSel.i === i;
+    return `<button onclick="invClick('${area}',${i})" ondblclick="useItemAt('${area}',${i})" title="${it ? it.name : 'Empty'}" class="relative rounded-xl border-2 cursor-pointer ${sel ? 'border-amber-300 bg-emerald-600/80' : 'border-emerald-500/40 bg-emerald-950/70'}" style="height:52px;font-size:24px">${it ? it.icon : ''}${s && s.qty > 1 ? `<span style="position:absolute;right:4px;bottom:1px;font-size:11px;font-weight:700">${s.qty}</span>` : ''}</button>`;
+  };
+  const sw = SHOP_SHIELDS.find(s => s.id === GameState.shield);
+  const sel = invSel && GameState.inv[invSel.area][invSel.i];
+  const sit = sel && ITEMS[sel.id];
+  body.innerHTML = `
+   <div class="flex flex-wrap gap-2 mb-3 text-sm">
+     <div class="px-3 py-1.5 rounded-xl bg-emerald-950/70 border border-emerald-500/40">⚔️ ${GameState.weapon.icon} ${GameState.weapon.name} (+${GameState.weapon.dmg})</div>
+     <div class="px-3 py-1.5 rounded-xl bg-emerald-950/70 border border-emerald-500/40">🛡️ ${sw ? sw.icon + ' ' + sw.name + ' (-' + Math.round(sw.block * 100) + '%)' : 'No shield'}</div>
+   </div>
+   <div class="text-xs text-emerald-300 mb-1">Quick slots (keys 1–9)</div>
+   <div style="display:grid;grid-template-columns:repeat(9,1fr);gap:4px" class="mb-3">${GameState.inv.quick.map((_, i) => slot('quick', i)).join('')}</div>
+   <div class="text-xs text-emerald-300 mb-1">Backpack (20 slots, stacks up to 10)</div>
+   <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px" class="mb-3">${GameState.inv.bag.map((_, i) => slot('bag', i)).join('')}</div>
+   <div class="flex items-center gap-2 min-h-[40px]">
+     <div class="text-sm flex-1">${sit ? `<b>${sit.icon} ${sit.name}</b> ×${sel.qty}${sit.type === 'food' ? ` · +${sit.heal} HP, +${sit.en} EN` : ''}` : 'Tap an item, then another slot to move or merge. Double-tap to use or equip.'}</div>
+     ${sit ? `<button onclick="useItemAt('${invSel.area}',${invSel.i})" class="amber-btn px-4 py-1.5 rounded-xl text-sm font-bold cursor-pointer">${sit.type === 'food' ? 'Eat' : 'Equip'}</button>` : ''}
+   </div>`;
+}
+
+// ---- shop: food stacks, shields ----
+function buyFood(id) {
+  const f = SHOP_FOOD.find(x => x.id === id);
+  if (GameState.gold < f.price) return showToast('🪙 Not enough Gold!', 'border-red-400 text-red-200');
+  if (freeCapacity(id) < 10) return showToast('🎒 Backpack full! Free some slots first.', 'border-red-400 text-red-200');
+  GameState.gold -= f.price; addItem(id, 10); SoundEngine.playPickup();
+  showToast(`${f.icon} Bought ${f.name} ×10`, 'border-emerald-300 text-emerald-200'); renderShopModal(); updateHUD();
+}
+function buyShield(id) {
+  const s = SHOP_SHIELDS.find(x => x.id === id);
+  if (GameState.shield === id) return;
+  if (GameState.gold < s.price) return showToast('🪙 Not enough Gold!', 'border-red-400 text-red-200');
+  if (freeCapacity('s_' + id) < 1) return showToast('🎒 Backpack full!', 'border-red-400 text-red-200');
+  GameState.gold -= s.price; addItem('s_' + id, 1); GameState.shield = id; SoundEngine.playPickup(); renderShopModal(); updateHUD();
+}
+const _renderShopBase = renderShopModal;
+renderShopModal = function () {
+  _renderShopBase();
+  const old = $g('shop-shield-section'); if (old) old.remove();
+  const anchor = $g('shop-food-grid'); if (!anchor) return;
+  const sec = document.createElement('div'); sec.id = 'shop-shield-section'; sec.className = 'mt-3';
+  sec.innerHTML = `<div class="text-sm font-bold text-emerald-200 mb-1">🛡️ Shields</div><div class="grid grid-cols-3 gap-2">${SHOP_SHIELDS.map(s => `
+    <div class="p-3 rounded-2xl bg-emerald-950/70 border border-emerald-500/30 flex flex-col justify-between"><div><div class="font-bold text-xs">${s.icon} ${s.name}</div><div class="text-[11px] text-sky-300">-${Math.round(s.block * 100)}% damage</div></div>
+    <button onclick="buyShield('${s.id}')" class="mt-2 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${GameState.shield === s.id ? 'bg-amber-500 text-black' : 'emerald-btn text-white'}">${GameState.shield === s.id ? 'Equipped' : s.price + 'G'}</button></div>`).join('')}</div>`;
+  anchor.insertAdjacentElement('afterend', sec);
+};
+
+// ---- shield 3D mesh on left arm ----
+let shieldMesh = null;
+function refreshShieldMesh() {
+  const arm = playerParts.leftArm || playerGroup;
+  if (!GameState.shield) { if (shieldMesh && shieldMesh.parent) shieldMesh.parent.remove(shieldMesh); return; }
+  if (!shieldMesh) { shieldMesh = new THREE.Mesh(new THREE.CylinderGeometry(.62, .62, .12, 18), new THREE.MeshStandardMaterial({ color: 0x9aa7b5, metalness: .4, roughness: .5, flatShading: true })); shieldMesh.rotation.z = Math.PI / 2; shieldMesh.castShadow = true; }
+  shieldMesh.material.color.setHex({ wood: 0xa0723a, iron: 0xb8c2cc, knight: 0xffd23f }[GameState.shield] || 0x9aa7b5);
+  if (shieldMesh.parent !== arm) { shieldMesh.position.set(-.3, -.8, .25); arm.add(shieldMesh); }
+}
+function damageTakenMult2() {
+  const sh = SHOP_SHIELDS.find(s => s.id === GameState.shield);
+  return damageTakenMult() * (sh ? 1 - sh.block : 1);
+}
+
+// ---- visual effect helpers ----
+function fadeMesh(mesh, life, upd) {
+  scene.add(mesh); let t = life, last = performance.now();
+  const tick = now => { const d = (now - last) / 1000; last = now; t -= d; if (upd) upd(mesh, Math.max(0, t / life));
+    if (t > 0) requestAnimationFrame(tick); else scene.remove(mesh); };
+  requestAnimationFrame(tick);
+}
+function spawnHitRing(pos) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(.3, .5, 20), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  m.position.copy(pos); m.lookAt(camera.position);
+  fadeMesh(m, .25, (o, k) => { o.scale.setScalar(1 + (1 - k) * 3.5); o.material.opacity = k; });
+}
+function flashHit() { const f = $g('hit-flash'); if (!f) return; f.style.opacity = .8; setTimeout(() => f.style.opacity = 0, 160); }
+
+// ---- devil attacks: wind-up, telegraphed cone in front, dodgeable ----
+const ATK = {
+  easy:      { r: 5,   half: .85, wind: .9,  spd: 5.5 },
+  medium:    { r: 6.2, half: .85, wind: .85, spd: 7 },
+  hard:      { r: 8,   half: .8,  wind: .8,  spd: 7.5 },
+  chainsaw:  { r: 8.5, half: .8,  wind: .75, spd: 8 },
+  bomb_boss: { r: 12,  half: 1.0, wind: .9,  spd: 8 }
+};
+function makeIndicator(e, c) {
+  const geo = new THREE.CircleGeometry(c.r, 28, -Math.PI / 2 - c.half, c.half * 2);
+  const mk = (col, op) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false, depthTest: false })); m.rotation.x = -Math.PI / 2; m.renderOrder = 10; return m; };
+  const g = new THREE.Group(), base = mk(0xff2a2a, .25), fill = mk(0xff7a2a, .55); fill.scale.setScalar(.02);
+  g.add(base, fill); g.position.copy(e.mesh.position); g.position.y += .4; g.rotation.y = e.atkYaw; g.userData.fill = fill; scene.add(g); return g;
+}
+function playerInCone(e, c) {
+  const to = playerGroup.position.clone().sub(e.mesh.position); to.y = 0; const d = to.length();
+  if (playerGroup.position.y - e.mesh.position.y > 6 || d > c.r + .8) return false;
+  if (d < 1.4) return true;
+  to.normalize(); return Math.sin(e.atkYaw) * to.x + Math.cos(e.atkYaw) * to.z > Math.cos(c.half);
+}
+function enemyStrike(e, c) {
+  if (e.indicator) { scene.remove(e.indicator); e.indicator = null; }
+  // slash arc visual
+  const arc = new THREE.Mesh(new THREE.CircleGeometry(c.r, 28, -Math.PI / 2 - c.half, c.half * 2), new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, depthTest: false }));
+  arc.rotation.x = -Math.PI / 2; const g = new THREE.Group(); g.add(arc); g.position.copy(e.mesh.position); g.position.y += .5; g.rotation.y = e.atkYaw;
+  fadeMesh(g, .28, (o, k) => { arc.material.opacity = k * .85; });
+  const f = new THREE.Vector3(Math.sin(e.atkYaw), 0, Math.cos(e.atkYaw));
+  spawnVFXBurst(e.mesh.position.clone().addScaledVector(f, c.r * .6).add(new THREE.Vector3(0, 1.2, 0)), 0xff5a2a, 14);
+  e.mesh.rotation.x = .55; e.recover = .7; e.attackTimer = 0; SoundEngine.playHit();
+  if (playerInCone(e, c)) {
+    const taken = Math.max(1, Math.round(e.dmg * damageTakenMult2()));
+    GameState.hp = Math.max(0, GameState.hp - taken); flashHit(); camShake = Math.max(camShake, .45);
+    spawnFloatingDamage(playerGroup.position.clone().add(new THREE.Vector3(0, 3.2, 0)), `-${taken}`, '#f87171', false);
+    spawnHitRing(playerGroup.position.clone().add(new THREE.Vector3(0, 1.6, 0)));
+    if (GameState.hp <= 0) handlePlayerDeath();
+  } else if (playerGroup.position.distanceTo(e.mesh.position) < c.r + 6) {
+    spawnFloatingDamage(playerGroup.position.clone().add(new THREE.Vector3(0, 3.2, 0)), 'Dodged!', '#7dd3fc', false);
+  }
+}
+function setEnemyTint(e, on) {
+  if (!e.mats) { e.mats = []; e.mesh.traverse(o => { if (o.isMesh && o.material && o.material.emissive) { if (o.userData.em === undefined) o.userData.em = o.material.emissive.getHex(); e.mats.push(o.material); } }); }
+  e.mats.forEach(m => { if (m.userData.em === undefined) m.userData.em = m.emissive.getHex(); m.emissive.setHex(on ? 0xff3322 : m.userData.em); });
+}
+function updateEnemyAI(e, dt) {
+  const c = ATK[e.type] || ATK.easy, m = e.mesh;
+  if (e.flash > 0) { e.flash -= dt; setEnemyTint(e, true); e.tinted = true; } else if (e.tinted) { setEnemyTint(e, false); e.tinted = false; }
+  const to = playerGroup.position.clone().sub(m.position); to.y = 0; const dist = to.length();
+  if (e.windup > 0) {                                   // preparing: stands still, cone fills up
+    e.windup -= dt; const k = 1 - Math.max(0, e.windup) / c.wind;
+    if (e.indicator) { e.indicator.userData.fill.scale.setScalar(.02 + k * .98); e.indicator.position.copy(m.position); e.indicator.position.y += .4; }
+    m.rotation.x = -.35 * Math.min(1, k * 2); m.position.y = getTerrainHeight(m.position.x, m.position.z) + k * .4;
+    if (e.windup <= 0) enemyStrike(e, c);
+    return;
+  }
+  if (e.recover > 0) { e.recover -= dt; m.rotation.x += (0 - m.rotation.x) * Math.min(1, dt * 7); }
+  else m.rotation.x += (0 - m.rotation.x) * Math.min(1, dt * 7);
+  if (!GameState.isInvisible && dist < 34) {
+    m.rotation.y = Math.atan2(to.x, to.z);
+    if (dist > c.r * .75) { if (e.recover <= 0 || !e.recover) { to.normalize(); m.position.addScaledVector(to, c.spd * dt); } }
+    else if (!(e.recover > 0)) {
+      e.attackTimer = (e.attackTimer || 0) + dt;
+      if (e.attackTimer >= .8) { e.windup = c.wind; e.atkYaw = m.rotation.y; e.indicator = makeIndicator(e, c); }
+    }
+  }
+  m.position.y = getTerrainHeight(m.position.x, m.position.z);
+}
+
+// ---- death: inventory drops into a glowing container ----
+let lootMesh = null;
+function buildLootMesh() {
+  removeLootMesh(); if (!GameState.loot) return;
+  const g = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, emissive: 0x442200, emissiveIntensity: .5, flatShading: true });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.1, 1.2), wood), lid = new THREE.Mesh(new THREE.BoxGeometry(1.9, .35, 1.3), new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffa500, emissiveIntensity: .8 }));
+  body.position.y = .55; lid.position.y = 1.25; body.castShadow = true;
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 40, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+  beam.position.y = 20; g.add(body, lid, beam, new THREE.PointLight(0xffd23f, 2.2, 16));
+  g.position.set(GameState.loot.x, getTerrainHeight(GameState.loot.x, GameState.loot.z), GameState.loot.z);
+  g.userData.beam = beam; scene.add(g); lootMesh = g;
+}
+function removeLootMesh() { if (lootMesh) { scene.remove(lootMesh); lootMesh = null; } }
+function handlePlayerDeath() {
+  const items = [];
+  [GameState.inv.bag, GameState.inv.quick].forEach(L => L.forEach((s, i) => { if (s) { items.push({ id: s.id, qty: s.qty }); L[i] = null; } }));
+  if (GameState.loot) items.push(...GameState.loot.items);          // older container merges into the new one
+  const px = playerGroup.position.x, pz = playerGroup.position.z;
+  GameState.loot = items.length ? { x: px, z: pz, items } : null; buildLootMesh();
+  GameState.hp = GameState.maxHp; GameState.energy = GameState.maxEnergy;
+  GameState.skillCooldowns = [0, 0, 0, 0, 0]; GameState.ultimateCooldown = 0; GameState.isFlying = false; fireBuffT = 0; earthBuffT = 0;
+  playerGroup.position.set(0, getTerrainHeight(0, 0), 0);
+  renderHotbar(); updateHUD();
+  showToast(items.length ? '💀 You fainted! Your items dropped into a glowing chest. Go back and collect it.' : '💫 You fainted and recovered at camp.', 'border-rose-400 text-rose-200');
+  saveSlot(currentSlot, true);
+}
+function collectLoot() {
+  const L = GameState.loot; if (!L) return;
+  const left = [];
+  L.items.forEach(it => { const rest = addItem(it.id, it.qty); if (rest > 0) left.push({ id: it.id, qty: rest }); });
+  SoundEngine.playPickup();
+  if (left.length) { L.items = left; showToast('🎒 Backpack full: some items stay in the chest.', 'border-amber-300 text-amber-200'); }
+  else { GameState.loot = null; removeLootMesh(); showToast('📦 Collected all your items!', 'border-emerald-300 text-emerald-200'); }
+  renderHotbar(); saveSlot(currentSlot, true);
+}
+
+// ---- save slots (4 adventures, browser storage) ----
+let currentSlot = 1, delArm = 0;
+const SLOT_KEY = n => 'emerald_island_slot_' + n;
+function snapshot() {
+  const G = GameState;
+  return { v: 3, t: Date.now(), mode: G.mode, starter: G.starterElement, appearance: G.appearance, hp: G.hp, maxHp: G.maxHp, energy: G.energy, gold: G.gold,
+    dist: G.distanceMeters, steps: G.steps, weapon: G.weapon.id, ownedWeapons: G.ownedWeapons, ownedArmors: G.ownedArmors, armorHpBonus: G.armorHpBonus,
+    elements: G.elements, active: G.activeElementId, chapter: G.chapter, storyAccepted: G.storyAccepted, storyState: G.storyState, chapterKills: G.chapterKills,
+    fishCaught: G.fishCaught, ending: G.endingChoice, inv: G.inv, shield: G.shield, loot: G.loot,
+    pos: playerGroup ? [playerGroup.position.x, playerGroup.position.z] : [0, 0] };
+}
+function saveSlot(n, silent) {
+  if (GameState.screen !== 'playing') return;
+  try { localStorage.setItem(SLOT_KEY(n), JSON.stringify(snapshot())); if (!silent) showToast(`💾 Saved to slot ${n}`, 'border-emerald-300 text-emerald-200'); }
+  catch (e) { if (!silent) showToast('Could not save (browser storage unavailable)', 'border-red-400 text-red-200'); }
+}
+function slotInfo(n) { try { const s = localStorage.getItem(SLOT_KEY(n)); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+function enterPlaying(px, pz) {
+  GameState.screen = 'playing'; GameState.skillCooldowns = [0, 0, 0, 0, 0]; GameState.ultimateCooldown = 0;
+  fireBuffT = 0; earthBuffT = 0;
+  $g('home-screen').classList.add('hidden'); $g('game-hud').classList.remove('hidden');
+  buildPlayerAvatar(); playerGroup.position.set(px, getTerrainHeight(px, pz), pz);
+  spawnInitialDevils(); updateStoryBeaconPosition(); updateControllerVisibility(); buildLootMesh(); renderHotbar(); updateHUD();
+  SoundEngine.startAmbient();
+}
+function loadSlot(n) {
+  const d = slotInfo(n); if (!d) return;
+  SoundEngine.playPickup(); currentSlot = n; const G = GameState;
+  G.mode = d.mode; G.starterElement = d.starter; G.appearance = Object.assign({}, G.appearance, d.appearance);
+  G.hp = d.hp; G.maxHp = d.maxHp; G.energy = d.energy; G.gold = d.gold; G.distanceMeters = d.dist; G.steps = d.steps;
+  G.weapon = SHOP_WEAPONS.find(w => w.id === d.weapon) || SHOP_WEAPONS[0]; G.ownedWeapons = d.ownedWeapons; G.ownedArmors = d.ownedArmors; G.armorHpBonus = d.armorHpBonus;
+  G.elements = d.elements; G.activeElementId = d.active; G.chapter = d.chapter; G.storyAccepted = d.storyAccepted;
+  G.storyState = d.storyState === 'prompted' ? 'intro' : d.storyState; G.chapterKills = d.chapterKills; G.fishCaught = d.fishCaught; G.endingChoice = d.ending;
+  G.inv = d.inv || newInventory(); G.shield = d.shield || null; G.loot = d.loot || null; G.isFlying = false; G.isInvisible = false;
+  const wi = $g('weapon-icon'); if (wi) wi.textContent = G.weapon.icon;
+  closeSlots(); enterPlaying(d.pos[0], d.pos[1]);
+  showToast(`📂 Loaded adventure ${n}`, 'border-emerald-300 text-emerald-200');
+}
+function ensureSlotsModal() {
+  let m = $g('slots-modal'); if (m) return m;
+  m = document.createElement('div'); m.id = 'slots-modal'; m.className = 'fixed inset-0 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4'; m.style.zIndex = 45;
+  m.innerHTML = `<div class="emerald-glass rounded-3xl p-6 text-white max-w-lg w-full" style="max-height:92vh;overflow-y:auto"><div class="flex justify-between items-center mb-4"><h2 class="text-2xl font-bold text-emerald-200">📂 Choose Adventure</h2><button onclick="closeSlots()" class="w-9 h-9 rounded-xl bg-red-500/80 font-bold cursor-pointer">✕</button></div><div id="slots-body" class="space-y-3"></div><p class="text-xs text-emerald-300 mt-3">Progress saves automatically every 15 seconds and when you return home.</p></div>`;
+  document.body.appendChild(m); return m;
+}
+function openSlotsModal() { SoundEngine.startAmbient(); SoundEngine.playClick(); delArm = 0; const m = ensureSlotsModal(); renderSlots(); m.classList.remove('hidden'); m.classList.add('flex'); }
+function closeSlots() { const m = $g('slots-modal'); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); } }
+function renderSlots() {
+  $g('slots-body').innerHTML = [1, 2, 3, 4].map(n => {
+    const d = slotInfo(n);
+    if (!d) return `<div class="p-4 rounded-2xl bg-emerald-950/70 border border-emerald-500/30 flex items-center justify-between"><div><div class="font-bold">Adventure ${n}</div><div class="text-xs text-emerald-300">Empty slot</div></div><button onclick="newInSlot(${n})" class="emerald-btn px-4 py-2 rounded-xl text-sm font-bold cursor-pointer">New</button></div>`;
+    const els = Object.keys(d.elements).filter(k => d.elements[k] > 0).map(k => BASE_ELEMENTS[k].icon).join('');
+    return `<div class="p-4 rounded-2xl bg-emerald-950/70 border border-emerald-400/40"><div class="flex justify-between"><div class="font-bold">Adventure ${n} · ${d.mode === 'story' ? 'Story Ch.' + d.chapter : 'Survival'}</div><div class="text-xs text-emerald-300">${new Date(d.t).toLocaleString()}</div></div>
+     <div class="text-sm mt-1">🪙 ${Math.floor(d.gold)}G · ❤️ ${Math.ceil(d.hp)}/${d.maxHp} · ${els}</div>
+     <div class="mt-2 flex gap-2"><button onclick="loadSlot(${n})" class="emerald-btn px-4 py-1.5 rounded-xl text-sm font-bold cursor-pointer">Continue</button>
+     <button onclick="newInSlot(${n})" class="px-3 py-1.5 rounded-xl text-sm font-bold bg-slate-700 cursor-pointer">New (overwrite)</button>
+     <button onclick="deleteSlot(${n})" class="px-3 py-1.5 rounded-xl text-sm font-bold ${delArm === n ? 'bg-red-600' : 'bg-slate-700'} cursor-pointer">${delArm === n ? 'Confirm delete' : 'Delete'}</button></div></div>`;
+  }).join('');
+}
+function newInSlot(n) { currentSlot = n; closeSlots(); openPlayModeModal(); }
+function deleteSlot(n) { if (delArm === n) { try { localStorage.removeItem(SLOT_KEY(n)); } catch (e) {} delArm = 0; } else delArm = n; SoundEngine.playClick(); renderSlots(); }
+
+// ---- ambient sound (soft wind + gentle pad notes), follows the volume slider ----
+Object.assign(SoundEngine, {
+  amb: null,
+  startAmbient() {
+    this.init(); if (!this.ctx || this.amb) return;
+    const c = this.ctx, g = c.createGain(); g.gain.value = 0; g.connect(c.destination);
+    const len = c.sampleRate * 3, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0); let last = 0;
+    for (let i = 0; i < len; i++) { last = (last + .02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+    const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500;
+    const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = .12; lg.gain.value = 250; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
+    src.connect(f); f.connect(g); src.start();
+    this.amb = { g };
+    this.applyAmbient();
+    setInterval(() => {
+      if (this.muted || this.volume <= 0 || !this.ctx) return;
+      const n = [261.63, 329.63, 392, 440, 523.25][Math.random() * 5 | 0], t = this.ctx.currentTime, o = this.ctx.createOscillator(), pg = this.ctx.createGain();
+      o.type = 'sine'; o.frequency.value = n; pg.gain.setValueAtTime(0, t); pg.gain.linearRampToValueAtTime(.5, t + 1.6); pg.gain.linearRampToValueAtTime(0, t + 5);
+      o.connect(pg); pg.connect(this.amb.g); o.start(t); o.stop(t + 5.2);
+    }, 3800);
+  },
+  applyAmbient() { if (this.amb && this.ctx) this.amb.g.gain.setTargetAtTime(this.muted ? 0 : this.volume * .22, this.ctx.currentTime, .2); }
+});
+
+// ---- per-frame add-on tick ----
+let autosaveT = 0;
+function tickAddons(dt, elapsed) {
+  autosaveT += dt; if (autosaveT > 15) { autosaveT = 0; saveSlot(currentSlot, true); }
+  if (GameState.shield || shieldMesh) refreshShieldMesh();
+  const lh = $g('loot-hud');
+  if (lootMesh && GameState.loot) {
+    lootMesh.rotation.y += dt; lootMesh.userData.beam.scale.x = lootMesh.userData.beam.scale.z = 1 + Math.sin(elapsed * 3) * .15;
+    const d = Math.hypot(playerGroup.position.x - GameState.loot.x, playerGroup.position.z - GameState.loot.z);
+    if (lh) { lh.style.display = 'block'; lh.textContent = `📦 Your loot chest: ${Math.round(d)}m away`; }
+    if (d < 4.5) collectLoot();
+  } else if (lh) lh.style.display = 'none';
+}
+
+function initAddons() {
+  // hotbar
+  const hud = $g('game-hud'), hb = document.createElement('div');
+  hb.id = 'hotbar'; hb.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:8px;display:flex;gap:4px;pointer-events:auto;z-index:35';
+  hud.appendChild(hb);
+  const st = document.createElement('style'); st.textContent = '@media(max-width:700px){#hotbar{bottom:160px!important;transform:translateX(-50%) scale(.85)}}'; document.head.appendChild(st);
+  const lh = document.createElement('div'); lh.id = 'loot-hud'; lh.style.cssText = 'display:none;position:fixed;left:12px;top:118px;background:rgba(8,42,25,.85);color:#fde68a;border:1px solid #fde68a;border-radius:12px;padding:4px 10px;font-size:12px;font-weight:700;z-index:35';
+  hud.appendChild(lh);
+  const hf = document.createElement('div'); hf.id = 'hit-flash'; hf.style.cssText = 'position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 140px 40px #e5483d;opacity:0;transition:opacity .2s;z-index:40';
+  document.body.appendChild(hf);
+  // HUD buttons: bag + save
+  const row = document.querySelector('#game-hud .fixed.top-3.right-3');
+  if (row) {
+    const mk = (t, fn, title) => { const b = document.createElement('button'); b.className = 'emerald-glass hover:brightness-110 px-3 py-2 rounded-2xl text-white text-xs sm:text-sm font-bold cursor-pointer'; b.textContent = t; b.title = title; b.onclick = fn; return b; };
+    row.insertBefore(mk('🎒', toggleInventory, 'Inventory (0)'), row.firstChild);
+    row.insertBefore(mk('💾', () => saveSlot(currentSlot), 'Save'), row.firstChild);
+  }
+  // settings extras
+  const box = document.querySelector('#settings-modal .space-y-4');
+  if (box) {
+    const x = document.createElement('div'); x.className = 'p-3 rounded-2xl bg-emerald-950/60 border border-emerald-500/30 text-sm';
+    x.innerHTML = `<div class="font-bold text-emerald-200 mb-1">⌨️ Keyboard</div><div class="text-xs text-emerald-100 mb-2">A left · D right · S forward · W backward · Space fly · 1–9 quick slots · 0 inventory · Z X C V N skills · R ultimate · J attack</div><button id="ws-toggle" class="amber-btn px-3 py-1.5 rounded-xl text-xs font-bold text-white cursor-pointer"></button>`;
+    box.appendChild(x);
+    const upd = () => $g('ws-toggle').textContent = GameState.classicWS ? 'W/S: Classic (W forward)' : 'W/S: Custom (S forward)';
+    $g('ws-toggle').onclick = () => { GameState.classicWS = !GameState.classicWS; SoundEngine.playClick(); upd(); }; upd();
+  }
+  renderHotbar();
+}
+
+
+// Boot Application
+window.onload = () => {
+  initThree();
+  initAddons();
+  animate();
+};
+</script>
+</body>
+</html>

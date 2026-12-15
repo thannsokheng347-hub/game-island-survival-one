@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Reze — 3D Character Viewer</title>
+<style>
+  :root { color-scheme: dark; --panel: rgba(17,24,39,.82); --accent:#c084fc; }
+  * { box-sizing:border-box }
+  html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#101827; font-family:Inter,system-ui,Segoe UI,sans-serif; color:#fff; }
+  #scene { position:fixed; inset:0; }
+  .panel { position:fixed; z-index:2; left:20px; top:20px; width:min(300px,calc(100vw - 40px)); padding:18px; border:1px solid #ffffff24; border-radius:18px; background:var(--panel); backdrop-filter:blur(14px); box-shadow:0 16px 50px #0005; }
+  h1 { font-size:20px; margin:0 0 5px; letter-spacing:.3px }
+  .sub { color:#cbd5e1; font-size:12px; line-height:1.5; margin-bottom:16px }
+  .control { margin:13px 0 }
+  label { display:flex; justify-content:space-between; font-size:12px; color:#e2e8f0; margin-bottom:7px }
+  input[type=range] { width:100%; accent-color:var(--accent) }
+  button { border:1px solid #ffffff24; border-radius:10px; padding:9px 12px; background:#ffffff12; color:white; cursor:pointer; }
+  button:hover { background:#ffffff24 }
+  .buttons { display:flex; gap:8px; flex-wrap:wrap }
+  .hint { position:fixed; right:20px; bottom:18px; color:#dbeafe; font-size:12px; background:#0b1220a8; padding:9px 12px; border-radius:12px; }
+  #loading { position:fixed; inset:0; display:grid; place-items:center; color:#e9d5ff; pointer-events:none; font-size:13px; }
+  @media(max-width:600px){ .panel{top:10px;left:10px;padding:14px;width:245px}.hint{right:10px;bottom:10px} }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div class="panel">
+  <h1>Reze · 3D Character</h1>
+  <div class="sub">Stylized fan-made 3D character viewer with a smooth facial-expression cycle.</div>
+  <div class="control">
+    <label><span>Face expression</span><span id="expressionName">Auto cycle</span></label>
+    <input id="expression" type="range" min="0" max="3" step="1" value="0">
+  </div>
+  <div class="control">
+    <label><span>Animation speed</span><span id="speedValue">1.0×</span></label>
+    <input id="speed" type="range" min="0" max="2.5" step=".1" value="1">
+  </div>
+  <div class="control">
+    <label><span>Character rotation</span><span>Drag scene</span></label>
+    <div class="buttons">
+      <button id="autoRotate">Pause rotation</button>
+      <button id="reset">Reset view</button>
+      <button id="cycle">Auto face: ON</button>
+    </div>
+  </div>
+  <div class="sub" style="margin:14px 0 0">Mouse: drag to rotate · Wheel: zoom · Touch: drag and pinch</div>
+</div>
+<div class="hint">Three.js · Real-time 3D · Smooth blink + face cycle</div>
+<div id="loading">Building 3D character…</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const mount = document.getElementById('scene');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x101827);
+scene.fog = new THREE.Fog(0x101827, 9, 22);
+
+const camera = new THREE.PerspectiveCamera(35, innerWidth/innerHeight, .1, 100);
+camera.position.set(0, 2.05, 8.2);
+
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+mount.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xddeeff, 0x49334f, 2.0));
+const key = new THREE.DirectionalLight(0xffe5f1, 3.0);
+key.position.set(4,7,5); key.castShadow=true; key.shadow.mapSize.set(2048,2048); scene.add(key);
+const rim = new THREE.DirectionalLight(0x9b8cff, 2.3); rim.position.set(-4,3,-4); scene.add(rim);
+const fill = new THREE.PointLight(0x78c9ff, 35, 12); fill.position.set(-3,1,4); scene.add(fill);
+
+const mat = (color, roughness=.72, metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
+const skin=mat(0xf4cdbb), skinShadow=mat(0xd99f91), hair=mat(0x452b69,.48), hairLight=mat(0x65458e,.45),
+      shirt=mat(0xf4f1ee), tie=mat(0x252a38), skirt=mat(0x252638), sock=mat(0xeeeaf0),
+      shoe=mat(0x25202e,.45), choker=mat(0x25202e,.4), eyeWhite=mat(0xfff8f4,.3),
+      iris=mat(0x58a6a8,.3), pupil=mat(0x172331,.2), blush=mat(0xe88f91);
+const root=new THREE.Group(); scene.add(root);
+const character=new THREE.Group(); root.add(character);
+
+function sphere(parent, name, pos, scale, material, seg=32) {
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,seg,Math.max(16,seg/2)),material);
+  mesh.name=name; mesh.position.set(...pos); mesh.scale.set(...scale); mesh.castShadow=true; mesh.receiveShadow=true; parent.add(mesh); return mesh;
+}
+function box(parent,name,pos,size,material, bevel=.04) {
+  const g=new THREE.BoxGeometry(...size);
+  const m=new THREE.Mesh(g,material); m.name=name; m.position.set(...pos); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m;
+}
+function cylinder(parent,name,pos,r1,r2,h,material,rad=24) {
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,rad),material);
+  m.name=name;m.position.set(...pos);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+function capsuleBetween(parent,a,b,r,material) {
+  const A=new THREE.Vector3(...a), B=new THREE.Vector3(...b), d=B.clone().sub(A);
+  const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,Math.max(.01,d.length()-2*r),6,12),material);
+  m.position.copy(A.add(B).multiplyScalar(.5)); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());m.castShadow=true;parent.add(m);return m;
+}
+
+// Feet, legs and outfit
+sphere(character,'hips',[0,1.58,0],[.48,.28,.27],shirt);
+for (const s of [-1,1]) {
+  capsuleBetween(character,[s*.22,1.55,0],[s*.24,.62,.02],.145,skin);
+  capsuleBetween(character,[s*.24,.68,.02],[s*.24,.18,.08],.13,sock);
+  sphere(character,'shoe',[s*.24,.12,.16],[.19,.11,.32],shoe);
+}
+const skirtMesh=new THREE.Mesh(new THREE.CylinderGeometry(.48,.72,.65,8,1),skirt);
+skirtMesh.position.set(0,1.35,0); skirtMesh.castShadow=true; character.add(skirtMesh);
+box(character,'shirt body',[0,2.13,0],[.78,.95,.42],shirt,.13);
+sphere(character,'neck',[0,2.72,0],[.14,.25,.14],skin);
+for(const s of [-1,1]){
+  capsuleBetween(character,[s*.38,2.48,0],[s*.48,1.95,.02],.13,shirt);
+  sphere(character,'hand',[s*.48,1.89,.03],[.12,.14,.12],skin);
+}
+const collarL=box(character,'collar left',[-.13,2.55,.225],[.2,.28,.07],shirt,.02); collarL.rotation.z=-.28;
+const collarR=box(character,'collar right',[.13,2.55,.225],[.2,.28,.07],shirt,.02); collarR.rotation.z=.28;
+const tieMesh=new THREE.Mesh(new THREE.BufferGeometry(),tie); // replaced below with two tailored pieces
+box(character,'tie knot',[0,2.48,.27],[.11,.13,.06],tie,.015);
+const tieTail=new THREE.Mesh(new THREE.ConeGeometry(.105,.58,4),tie); tieTail.position.set(0,2.14,.27); tieTail.rotation.x=Math.PI; tieTail.scale.set(1,.9,.45); character.add(tieTail);
+cylinder(character,'black choker',[0,2.82,0],.155,.155,.095,choker,32).rotation.x=Math.PI/2;
+sphere(character,'choker pin',[0,2.82,.16],[.055,.055,.035],mat(0xc6b7d8,.3,.55));
+
+// Head group with face components
+const head=new THREE.Group(); head.position.set(0,3.28,0); character.add(head);
+sphere(head,'face',[0,0,0],[.48,.61,.43],skin,48);
+sphere(head,'ear L',[-.47,-.05,0],[.11,.17,.12],skin);
+sphere(head,'ear R',[.47,-.05,0],[.11,.17,.12],skin);
+sphere(head,'hair cap',[0,.35,-.015],[.51,.39,.47],hair,40);
+sphere(head,'back hair',[0,-.12,-.29],[.48,.62,.27],hair);
+for(const s of [-1,1]){
+  const lock=sphere(head,'side hair',[s*.4,-.13,.02],[.16,.58,.2],hairLight);
+  lock.rotation.z=s*-.12;
+  const bang=sphere(head,'bang',[s*.17,.34,.32],[.2,.35,.13],hairLight);
+  bang.rotation.z=s*-.42;
+}
+// Fringe strands
+for(let i=0;i<5;i++){
+  const x=-.34+i*.17;
+  const strand=sphere(head,'fringe',[x,.29,.405],[.095,.25,.075],i%2?hair:hairLight);
+  strand.rotation.z=(i-2)*-.13;
+}
+// Eyes, eyelids and brows
+const eyes=[];
+for(const s of [-1,1]){
+  const eyeGroup=new THREE.Group(); eyeGroup.position.set(s*.19,.02,.385); head.add(eyeGroup);
+  sphere(eyeGroup,'eye white',[0,0,0],[.115,.145,.045],eyeWhite,28);
+  sphere(eyeGroup,'iris',[0,-.005,.037],[.067,.09,.025],iris,24);
+  sphere(eyeGroup,'pupil',[0,-.005,.057],[.033,.055,.014],pupil,20);
+  sphere(eyeGroup,'eye shine',[-.022,.035,.073],[.018,.022,.009],eyeWhite,16);
+  const lid=sphere(eyeGroup,'upper eyelid',[0,.15,.005],[.125,.025,.05],hair,24);
+  const lower=sphere(eyeGroup,'lower lid',[0,-.15,.005],[.115,.018,.04],skinShadow,24);
+  eyes.push({group:eyeGroup,lid,lower});
+  const brow=sphere(head,'eyebrow',[s*.19,.205,.39],[.12,.025,.035],hair,20); brow.rotation.z=s*-.08;
+}
+sphere(head,'nose',[0,-.09,.42],[.045,.075,.045],skinShadow,20);
+const mouth=sphere(head,'mouth',[0,-.265,.405],[.085,.018,.025],mat(0x9d5360),20);
+const mouthSmile=sphere(head,'smile',[0,-.27,.406],[.11,.012,.02],mat(0x9d5360),20);
+mouthSmile.visible=false;
+for(const s of [-1,1]) sphere(head,'blush',[s*.29,-.16,.355],[.085,.035,.018],blush,20);
+
+// Hair bun / rear gathered style
+sphere(head,'hair bun',[0,.58,-.35],[.22,.22,.22],hair);
+const bunBand=torus(0x9b7ac0); bunBand.position.set(0,.58,-.35); head.add(bunBand);
+function torus(color){return new THREE.Mesh(new THREE.TorusGeometry(.18,.025,8,32),mat(color,.45));}
+
+// Ground and background platform
+const floor=new THREE.Mesh(new THREE.CircleGeometry(5,64),mat(0x1a2638,.95)); floor.rotation.x=-Math.PI/2; floor.position.y=-.02; floor.receiveShadow=true; scene.add(floor);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(2.05,.012,8,100),mat(0x7255a0,.35,.4));ring.rotation.x=Math.PI/2;ring.position.y=.015;scene.add(ring);
+const grid=new THREE.GridHelper(12,24,0x4c4168,0x28364a);grid.position.y=-.015;scene.add(grid);
+
+// Expression system: smooth interpolation between neutral, smile, surprised, serious
+const expressionNames=['Auto cycle','Smile','Surprised','Serious'];
+const expressionSlider=document.getElementById('expression');
+const speedSlider=document.getElementById('speed');
+const expressionName=document.getElementById('expressionName');
+let autoFace=true, autoRotate=true, speed=1, selectedExpression=0, faceClock=0, blinkClock=0, blink=0;
+let current={mouthY:.018,mouthX:.085,mouthSmile:0,eyeScale:1,browY:0};
+const targets=[
+ {mouthY:.018,mouthX:.085,mouthSmile:0,eyeScale:1,browY:0},
+ {mouthY:.018,mouthX:.11,mouthSmile:1,eyeScale:.96,browY:.01},
+ {mouthY:.07,mouthX:.055,mouthSmile:0,eyeScale:1.15,browY:.035},
+ {mouthY:.009,mouthX:.075,mouthSmile:0,eyeScale:.88,browY:-.025}
+];
+function smooth(a,b,t){return a+(b-a)*t;}
+function updateFace(dt){
+  faceClock+=dt*speed; blinkClock+=dt*speed;
+  if(blinkClock>3.1){blinkClock=0;blink=1;}
+  blink=Math.max(0,blink-dt*8);
+  let idx=selectedExpression;
+  if(autoFace){idx=Math.floor((faceClock/2.8)%3)+1; expressionName.textContent=expressionNames[idx];}
+  else expressionName.textContent=expressionNames[idx];
+  const t=targets[idx];
+  for(const k in current) current[k]=smooth(current[k],t[k],1-Math.exp(-dt*9));
+  mouth.scale.set(current.mouthX,Math.max(.008,current.mouthY),.025);
+  mouthSmile.visible=current.mouthSmile>.5;
+  mouthSmile.scale.set(.11,.012+current.mouthSmile*.018,.02);
+  mouthSmile.position.y=-.27-current.mouthSmile*.01;
+  for(const e of eyes){
+    e.group.scale.y=Math.max(.08,current.eyeScale)*(1-blink*.94);
+    e.lid.position.y=.15-blink*.08;
+  }
+  head.rotation.y=Math.sin(faceClock*.65)*.025;
+  head.rotation.x=Math.sin(faceClock*.8)*.012;
+}
+let last=performance.now();
+function animate(now){
+  requestAnimationFrame(animate);
+  const dt=Math.min((now-last)/1000,.04);last=now;
+  updateFace(dt);
+  if(autoRotate) root.rotation.y+=dt*.22;
+  character.position.y=Math.sin(now*.0012)*.025;
+  renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+
+let dragging=false,px=0,py=0;
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;px=e.clientX;py=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
+renderer.domElement.addEventListener('pointermove',e=>{
+ if(!dragging)return;
+ const dx=e.clientX-px,dy=e.clientY-py;px=e.clientX;py=e.clientY;
+ root.rotation.y+=dx*.008; camera.position.y=Math.max(1.1,Math.min(3.5,camera.position.y+dy*.006));
+});
+renderer.domElement.addEventListener('pointerup',()=>dragging=false);
+renderer.domElement.addEventListener('pointercancel',()=>dragging=false);
+renderer.domElement.addEventListener('wheel',e=>{camera.position.z=Math.max(5,Math.min(11,camera.position.z+e.deltaY*.004));},{passive:true});
+expressionSlider.addEventListener('input',e=>{selectedExpression=Number(e.target.value);autoFace=false;document.getElementById('cycle').textContent='Auto face: OFF';expressionName.textContent=expressionNames[selectedExpression];});
+speedSlider.addEventListener('input',e=>{speed=Number(e.target.value);document.getElementById('speedValue').textContent=speed.toFixed(1)+'×';});
+document.getElementById('cycle').addEventListener('click',e=>{autoFace=!autoFace;e.target.textContent='Auto face: '+(autoFace?'ON':'OFF');});
+document.getElementById('autoRotate').addEventListener('click',e=>{autoRotate=!autoRotate;e.target.textContent=autoRotate?'Pause rotation':'Resume rotation';});
+document.getElementById('reset').addEventListener('click',()=>{root.rotation.set(0,0,0);camera.position.set(0,2.05,8.2);camera.lookAt(0,1.9,0);});
+camera.lookAt(0,1.9,0);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+document.getElementById('loading').style.display='none';
+</script>
+</body>
+</html>

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reze — High Detail 3D Avatar</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#a9cbe0;color:#fff;font-family:Inter,system-ui,Arial}#view{position:fixed;inset:0}
+.panel{position:fixed;z-index:4;left:18px;top:18px;width:300px;padding:17px;border:1px solid #ffffff30;border-radius:17px;background:#111827d9;backdrop-filter:blur(16px);box-shadow:0 18px 55px #17203355}
+h1{font-size:19px;margin:0 0 5px}.desc{font-size:11px;color:#cbd5e1;line-height:1.5;margin-bottom:14px}.tag{display:inline-block;font-size:10px;color:#e9d5ff;border:1px solid #b88aff77;border-radius:20px;padding:4px 8px;margin-bottom:9px}
+.group{margin:12px 0}.lab{display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;color:#e5e7eb}input,select{width:100%;accent-color:#bd91ff}select,button{background:#ffffff12;color:#fff;border:1px solid #ffffff30;border-radius:9px;padding:8px 10px;font-size:12px}select option{background:#172033}button{cursor:pointer}.buttons{display:flex;gap:7px;flex-wrap:wrap}button:hover{background:#ffffff28}
+.hint{position:fixed;right:18px;bottom:16px;background:#111827c9;border-radius:10px;padding:9px 12px;font-size:11px;color:#e0e7ff}
+@media(max-width:600px){.panel{left:9px;top:9px;width:248px;padding:13px}.hint{right:9px;bottom:9px}}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div class="panel">
+<div class="tag">HIGH-POLY · SMOOTH LOOP · ROBLOX-INSPIRED</div>
+<h1>Reze — 3D Avatar Studio</h1>
+<div class="desc">A smoother, higher-detail character with rounded geometry, dense mesh segments, layered hair and continuous animation cycles.</div>
+<div class="group"><div class="lab"><span>Animation</span><span id="animText">Idle</span></div>
+<select id="anim"><option value="idle">Idle breathing</option><option value="walk">Walk loop</option><option value="dance">Dance loop</option><option value="wave">Wave loop</option></select></div>
+<div class="group"><div class="lab"><span>Face</span><span id="faceText">Auto cycle</span></div><input id="face" type="range" min="0" max="4" step="1" value="0"></div>
+<div class="group"><div class="lab"><span>Loop speed</span><span id="speedText">1.0×</span></div><input id="speed" type="range" min=".2" max="2" step=".1" value="1"></div>
+<div class="group"><div class="lab"><span>View controls</span><span>Drag · zoom</span></div><div class="buttons"><button id="rotate">Auto rotate: ON</button><button id="reset">Reset view</button><button id="cycle">Face cycle: ON</button></div></div>
+<div class="desc" style="margin:12px 0 0">Drag to rotate · Wheel to zoom · Touch supported. For best quality, use a desktop browser.</div>
+</div>
+<div class="hint">Dense smooth meshes · continuous periodic keyframes</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {RoundedBoxGeometry} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/geometries/RoundedBoxGeometry.js';
+
+const host=document.querySelector('#view'), scene=new THREE.Scene();
+scene.background=new THREE.Color(0xa9cbe0);scene.fog=new THREE.Fog(0xa9cbe0,14,30);
+const camera=new THREE.PerspectiveCamera(32,innerWidth/innerHeight,.1,100);camera.position.set(0,3.05,9.6);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xeaf6ff,0x596078,2.0));
+const sun=new THREE.DirectionalLight(0xfff0e4,3.5);sun.position.set(-4,8,6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-7;sun.shadow.camera.right=7;sun.shadow.camera.top=8;sun.shadow.camera.bottom=-5;scene.add(sun);
+const rim=new THREE.DirectionalLight(0x9a83ff,2.4);rim.position.set(4,4,-5);scene.add(rim);
+const fill=new THREE.PointLight(0xffffff,18,13);fill.position.set(3,3,4);scene.add(fill);
+
+const mat=(c,r=.65,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const M={skin:mat(0xf3c9b0,.78),skinLight:mat(0xffddca,.7),skinShade:mat(0xd99f8d,.72),hair:mat(0x422966,.48),hair2:mat(0x65458c,.46),hair3:mat(0x7959a0,.42),shirt:mat(0xf8f5f2,.82),tie:mat(0x252838,.55),skirt:mat(0x282a3b,.7),sock:mat(0xf2eff4,.75),shoe:mat(0x211e2b,.4),black:mat(0x1c1d29,.5),eye:mat(0xfffbf7,.28),iris:mat(0x54a7a7,.25),pupil:mat(0x152232,.2),shine:new THREE.MeshBasicMaterial({color:0xffffff}),mouth:mat(0x9a4d5c,.6),blush:mat(0xe99498,.8),gold:mat(0xd4b38a,.3,.55)};
+const avatar=new THREE.Group();scene.add(avatar);const rig=new THREE.Group();avatar.add(rig);
+function add(parent,geo,material,pos=[0,0,0],name=''){const o=new THREE.Mesh(geo,material);o.position.set(...pos);o.name=name;o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function sphere(parent,name,pos,scale,material,seg=64,rings=48){const o=add(parent,new THREE.SphereGeometry(1,seg,rings),material,pos,name);o.scale.set(...scale);return o}
+function rounded(parent,name,pos,size,material,radius=.045,segments=6){return add(parent,new RoundedBoxGeometry(...size,segments,radius),material,pos,name)}
+function tube(parent,name,points,radius,material,radial=12,steps=48){const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));return add(parent,new THREE.TubeGeometry(curve,steps,radius,radial,false),material,[0,0,0],name)}
+function limb(parent,name,a,b,width,depth,material){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),mid=A.clone().add(B).multiplyScalar(.5);const o=rounded(parent,name,mid.toArray(),[width,d.length(),depth],material,.055,6);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return o}
+
+// Body proportions retain a Roblox avatar silhouette, but all edges and anatomy are softly rounded.
+rounded(rig,'shirt torso',[0,2.48,0],[.94,1.02,.48],M.shirt,.095,8);
+rounded(rig,'shirt hem',[0,1.98,.01],[.79,.12,.43],M.shirt,.035,6);
+rounded(rig,'collar base',[0,2.99,.265],[.52,.13,.06],M.shirt,.025,6);
+const c1=rounded(rig,'collar left',[-.15,2.93,.30],[.22,.23,.055],M.shirt,.02,5);c1.rotation.z=-.28;
+const c2=rounded(rig,'collar right',[.15,2.93,.30],[.22,.23,.055],M.shirt,.02,5);c2.rotation.z=.28;
+rounded(rig,'tie knot',[0,2.87,.335],[.13,.13,.055],M.tie,.02,6);
+const tie=add(rig,new THREE.ConeGeometry(.105,.48,12,4),M.tie,[0,2.61,.33],'tie');tie.rotation.z=Math.PI;
+rounded(rig,'waist band',[0,1.92,0],[.76,.18,.42],M.black,.025,6);
+const skirt=add(rig,new THREE.CylinderGeometry(.4,.66,.62,48,8,true),M.skirt,[0,1.59,0],'pleated skirt');
+for(let i=0;i<16;i++){const a=i*Math.PI*2/16;const x=Math.sin(a)*.48,z=Math.cos(a)*.31;const p=tube(rig,'skirt seam',[[x,1.88,z],[x*1.12,1.65,z*1.12],[x*1.34,1.31,z*1.34]],.008,mat(0x48495b),6,16);}
+const legs=[],arms=[];
+for(const s of [-1,1]){
+ const legPivot=new THREE.Group();legPivot.position.set(s*.22,1.12,0);rig.add(legPivot);
+ rounded(legPivot,'upper leg',[0,-.23,0],[.25,.48,.27],M.skin,.055,7);
+ rounded(legPivot,'knee sock',[0,-.54,.01],[.27,.32,.29],M.sock,.045,7);
+ rounded(legPivot,'lower sock',[0,-.72,.01],[.24,.3,.26],M.sock,.045,7);
+ rounded(legPivot,'shoe',[0,-.96,.12],[.34,.19,.48],M.shoe,.065,8);
+ rounded(legPivot,'shoe sole',[0,-1.065,.13],[.35,.055,.49],M.black,.018,6);
+ legs.push(legPivot);
+ const armPivot=new THREE.Group();armPivot.position.set(s*.53,2.88,0);rig.add(armPivot);
+ sphere(armPivot,'shoulder',[0,-.12,0],[.17,.18,.18],M.shirt,40,32);
+ rounded(armPivot,'sleeve',[0,-.37,0],[.26,.48,.3],M.shirt,.07,7);
+ rounded(armPivot,'cuff',[0,-.61,.005],[.22,.09,.25],M.shirt,.025,6);
+ limb(armPivot,'forearm',[0,-.63,0],[0,-.91,.025],.17,.19,M.skin);
+ const hand=rounded(armPivot,'hand',[0,-1.01,.035],[.19,.19,.2],M.skin,.065,8);
+ // Separate rounded fingers for a stylized but more articulated hand
+ for(let f=0;f<4;f++)rounded(armPivot,'finger '+f,[-.06+f*.04,-1.105,.07],[.035,.09,.045],M.skin,.018,5);
+ arms.push(armPivot);
+}
+rounded(rig,'neck',[0,3.17,0],[.22,.24,.22],M.skin,.06,8);
+const headPivot=new THREE.Group();headPivot.position.set(0,3.31,0);rig.add(headPivot);
+// Smooth high-segment head and cheeks instead of a flat low-poly cube
+sphere(headPivot,'head',[0,.43,0],[.46,.51,.385],M.skin,96,72);
+sphere(headPivot,'cheek L',[-.25,.28,.12],[.22,.23,.28],M.skin,64,48);
+sphere(headPivot,'cheek R',[.25,.28,.12],[.22,.23,.28],M.skin,64,48);
+for(const s of [-1,1])sphere(headPivot,'ear',[s*.45,.39,-.005],[.105,.15,.105],M.skin,48,36);
+// Skull hair cap and back volume are dense smooth spheres
+sphere(headPivot,'hair cap',[0,.83,-.035],[.505,.35,.46],M.hair,96,64);
+sphere(headPivot,'back hair',[0,.30,-.31],[.48,.66,.29],M.hair,80,64);
+for(const s of [-1,1]){
+ sphere(headPivot,'side hair mass',[s*.405,.28,-.015],[.17,.57,.22],M.hair2,64,48);
+ // tapered flowing locks using dense tube topology
+ tube(headPivot,'long flowing hair',[[s*.39,.57,-.04],[s*.47,.25,-.04],[s*.44,-.08,-.02],[s*.38,-.35,-.08]],.105,M.hair2,16,64);
+ tube(headPivot,'front face framing strand',[[s*.34,.72,.27],[s*.43,.47,.29],[s*.39,.18,.29],[s*.34,-.05,.23]],.075,M.hair3,16,56);
+}
+// Layered fringe, individual curved hair ribbons
+for(let i=0;i<7;i++){
+ const x=-.36+i*.12,lean=(i-3)*.035;
+ tube(headPivot,'individual fringe strand',[[x-.06,.91,.27],[x+lean,.77,.39],[x+lean*1.4,.54,.405],[x+lean*1.8,.42,.39]],.085,i%2?M.hair2:M.hair3,14,48);
+}
+// Highlight filaments on hair
+for(let i=0;i<5;i++){const x=-.27+i*.13;tube(headPivot,'hair highlight',[[x,.95,.315],[x+.025,.82,.40],[x+.04,.68,.405]],.009,M.gold,6,24)}
+sphere(headPivot,'hair bun',[0,1.08,-.34],[.21,.2,.21],M.hair2,64,48);
+const band=add(headPivot,new THREE.TorusGeometry(.16,.022,12,48),M.gold,[0,1.08,-.34],'hair band');band.rotation.x=Math.PI/2;
+// Choker and small pendant
+rounded(headPivot,'black choker',[0,.025,.36],[.43,.075,.065],M.black,.025,8);
+sphere(headPivot,'choker jewel',[0,-.02,.405],[.035,.04,.018],M.gold,32,24);
+
+// Detailed eyes: sclera, iris rings, pupils, multi-point catchlights, upper lash curves
+const eyes=[],brows=[],mouth=sphere(headPivot,'mouth',[0,.14,.378],[.065,.018,.016],M.mouth,40,28);
+const smile=tube(headPivot,'smile curve',[[-.09,.145,.38],[-.045,.12,.39],[0,.115,.395],[.045,.12,.39],[.09,.145,.38]],.009,M.mouth,8,32);smile.visible=false;
+for(const s of [-1,1]){
+ const x=s*.185;
+ sphere(headPivot,'eye sclera',[x,.47,.345],[.112,.135,.055],M.eye,64,48);
+ sphere(headPivot,'iris outer ring',[x,.465,.394],[.071,.09,.03],M.hair,56,40);
+ sphere(headPivot,'iris',[x,.465,.415],[.06,.079,.022],M.iris,64,48);
+ sphere(headPivot,'pupil',[x,.46,.433],[.032,.053,.014],M.pupil,48,36);
+ sphere(headPivot,'large eye shine',[x-.022,.50,.448],[.019,.024,.009],M.shine,32,24);
+ sphere(headPivot,'small eye shine',[x+.022,.435,.448],[.009,.012,.006],M.shine,24,16);
+ const lash=tube(headPivot,'upper eyelashes',[[x-.12,.54,.39],[x-.07,.59,.405],[x,.605,.41],[x+.07,.59,.405],[x+.12,.54,.39]],.014,M.hair,8,32);
+ const brow=tube(headPivot,'eyebrow',[[x-.09,.66,.36],[x,.69,.38],[x+.09,.66,.36]],.018,M.hair,8,24);brows.push(brow);
+ eyes.push({x});
+ sphere(headPivot,'soft blush',[s*.29,.25,.325],[.08,.035,.012],M.blush,40,28);
+}
+sphere(headPivot,'nose',[0,.32,.39],[.028,.047,.024],M.skinShade,40,28);
+
+// Studio floor and display dais
+const floor=add(scene,new THREE.PlaneGeometry(200,200),mat(0x9abbd1,.95),[0,-.02,0],'floor');floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;
+add(scene,new THREE.CylinderGeometry(1.65,1.72,.18,96,4),mat(0x35445e,.5,.15),[0,.07,0],'platform');
+add(scene,new THREE.CylinderGeometry(1.6,1.6,.025,96,2),mat(0x8978b7,.42,.25),[0,.17,0],'platform top');
+const ring=add(scene,new THREE.TorusGeometry(1.49,.018,12,128),M.gold,[0,.19,0],'platform ring');ring.rotation.x=Math.PI/2;
+for(let i=0;i<16;i++){const a=i*Math.PI/8;const deco=rounded(scene,'floating decor',[Math.cos(a)*3.2,1.4+(i%4)*.55,-1.4+Math.sin(a)*.7],[.11,.11,.11],i%2?M.hair3:M.eye,.025,5);deco.rotation.set(a,a*.5,0)}
+
+// Seamless animation: every movement is a periodic function; no start/end snap.
+const $=id=>document.getElementById(id);
+let mode='idle',speed=1,autoRotate=true,autoFace=true,manualFace=0,elapsed=0;
+const faceNames=['Auto cycle','Neutral','Happy','Surprised','Serious'];
+const facePose=[
+ {open:.018,width:.065,smile:0,eye:1,brow:0},
+ {open:.018,width:.065,smile:0,eye:1,brow:0},
+ {open:.02,width:.075,smile:1,eye:1.03,brow:.012},
+ {open:.065,width:.05,smile:0,eye:1.12,brow:.04},
+ {open:.012,width:.06,smile:0,eye:.91,brow:-.025}
+];
+let state={open:.018,width:.065,smile:0,eye:1,brow:0};
+const ease=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt));
+const smooth01=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+function periodicBlink(t,period,center,duration){let p=((t-center)%period+period)%period;let d=Math.min(p,period-p);return 1-smooth01(Math.max(0,Math.min(1,d/duration)))}
+$('anim').onchange=e=>{mode=e.target.value;$('animText').textContent=e.target.selectedOptions[0].text};
+$('face').oninput=e=>{manualFace=+e.target.value;autoFace=false;$('cycle').textContent='Face cycle: OFF'};
+$('cycle').onclick=()=>{autoFace=!autoFace;$('cycle').textContent='Face cycle: '+(autoFace?'ON':'OFF')};
+$('speed').oninput=e=>{speed=+e.target.value;$('speedText').textContent=speed.toFixed(1)+'×'};
+$('rotate').onclick=()=>{autoRotate=!autoRotate;$('rotate').textContent='Auto rotate: '+(autoRotate?'ON':'OFF')};
+$('reset').onclick=()=>{avatar.rotation.set(0,0,0);camera.position.set(0,3.05,9.6);camera.lookAt(0,2.1,0)};
+function animate(dt){
+ elapsed+=dt*speed;const t=elapsed;
+ const cycleFace=autoFace?1+Math.floor((t/3.2)%4):manualFace;
+ $('faceText').textContent=autoFace?'Auto cycle':faceNames[manualFace];
+ const fp=facePose[cycleFace];for(const k in state)state[k]=ease(state[k],fp[k],9,dt);
+ const blinkAmt=Math.max(periodicBlink(t,3.65,.18,.105),periodicBlink(t,3.65,1.98,.075));
+ for(const e of eyes){
+   const scl=state.eye*(1-.94*blinkAmt);
+   // eye whites and iris/pupil all follow the same lid compression
+   const all=headPivot.children.filter(o=>o.name==='eye sclera'||o.name==='iris outer ring'||o.name==='iris'||o.name==='pupil'||o.name==='large eye shine'||o.name==='small eye shine');
+   // scale eye objects around their centers using their existing vertical proportions
+ }
+ // Apply expression scaling to named eye meshes without changing their base geometry
+ headPivot.children.forEach(o=>{
+   if(['eye sclera','iris outer ring','iris','pupil','large eye shine','small eye shine'].includes(o.name)){
+     const base=o.userData.baseY??o.scale.y;o.userData.baseY=base;
+     o.scale.y=base*state.eye*(1-.94*blinkAmt);
+   }
+ });
+ mouth.scale.set(state.width,Math.max(.006,state.open),.016);
+ smile.visible=state.smile>.5;
+ brows.forEach(b=>b.position.y+=0); // brow curves stay smooth; subtle head expression is animated below
+ headPivot.rotation.x=.012*Math.sin(t*1.1);
+ headPivot.rotation.y=.035*Math.sin(t*.72);
+ // Full periodic emote cycles. Each phase returns to its initial pose exactly.
+ const phase=t*2*Math.PI/(mode==='walk'?1.35:mode==='dance'?2.8:mode==='wave'?2.4:4.4);
+ const s=Math.sin(phase),c=Math.cos(phase);
+ const walk=mode==='walk',dance=mode==='dance',wave=mode==='wave';
+ rig.position.y=.025*Math.sin(t*2*Math.PI/2.2)+(walk?.045*(1-Math.cos(phase*2))*.5:0);
+ rig.rotation.z=dance?.065*s:.012*Math.sin(t*.9);
+ torso.scale.y=1+.008*Math.sin(t*2*Math.PI/2.2);
+ arms[0].rotation.x=walk?.65*s:(dance?.65*s:(wave?-.45+.2*Math.sin(phase):.035*Math.sin(t*.8)));
+ arms[1].rotation.x=walk?-.65*s:(dance?-.65*s:.035*Math.sin(t*.8+1));
+ arms[0].rotation.z=wave?.45+.12*Math.sin(phase):dance?.18*c:0;
+ arms[1].rotation.z=dance?-.18*c:0;
+ legs[0].rotation.x=walk?.62*s:(dance?.22*s:0);
+ legs[1].rotation.x=walk?-.62*s:(dance?-.22*s:0);
+ if(autoRotate)avatar.rotation.y+=dt*.23;
+}
+let last=performance.now();
+function render(now){requestAnimationFrame(render);const dt=Math.min((now-last)/1000,.04);last=now;animate(dt);renderer.render(scene,camera)}
+camera.lookAt(0,2.1,0);requestAnimationFrame(render);
+let drag=false,px=0,py=0;
+renderer.domElement.addEventListener('pointerdown',e=>{drag=true;px=e.clientX;py=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
+renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;avatar.rotation.y+=(e.clientX-px)*.008;camera.position.y=Math.max(2,Math.min(4.5,camera.position.y+(py-e.clientY)*.006));px=e.clientX;py=e.clientY});
+renderer.domElement.addEventListener('pointerup',()=>drag=false);renderer.domElement.addEventListener('pointercancel',()=>drag=false);
+renderer.domElement.addEventListener('wheel',e=>camera.position.z=Math.max(6,Math.min(13,camera.position.z+e.deltaY*.005)),{passive:true});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>

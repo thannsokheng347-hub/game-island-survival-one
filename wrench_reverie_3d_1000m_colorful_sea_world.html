@@ -1,0 +1,2413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Wrench & Reverie 3D: 1000m Colorful Sea World</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Nunito', sans-serif;
+      background: #bae6fd;
+      color: #1e293b;
+    }
+
+    h1, h2, h3, .font-cartoon {
+      font-family: 'Fredoka', cursive, sans-serif;
+      letter-spacing: 0.02em;
+    }
+
+    /* Fullscreen 3D World Canvas */
+    #world-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* Glossy Cartoon Panels & Buttons */
+    .cartoon-panel {
+      background: rgba(255, 255, 255, 0.90);
+      backdrop-filter: blur(12px);
+      border: 3px solid #ffffff;
+      border-radius: 24px;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.18), 0 4px 10px rgba(15, 23, 42, 0.08);
+    }
+
+    .btn-glossy {
+      position: relative;
+      font-family: 'Fredoka', sans-serif;
+      font-weight: 600;
+      border-radius: 18px;
+      border: 2.5px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 5px 0 rgba(15, 23, 42, 0.22), 0 8px 16px rgba(15, 23, 42, 0.14);
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.14s ease;
+      cursor: pointer;
+      overflow: hidden;
+    }
+
+    .btn-glossy::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 8%;
+      width: 84%;
+      height: 36%;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0.05) 100%);
+      pointer-events: none;
+    }
+
+    .btn-glossy:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.02);
+      filter: brightness(1.05);
+    }
+
+    .btn-glossy:active:not(:disabled) {
+      transform: translateY(3px) scale(0.97);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.22);
+    }
+
+    .btn-glossy:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+
+    /* Fullscreen Overlays (Home, Character Editor, Settings, Loading) */
+    .screen-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      overflow-y: auto;
+      background: radial-gradient(circle at center, rgba(255, 255, 255, 0.18) 0%, rgba(15, 23, 42, 0.35) 100%);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .screen-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.98);
+    }
+
+    /* Virtual Joystick Styling */
+    #joystick-zone {
+      position: fixed;
+      bottom: 22px;
+      left: 22px;
+      width: 124px;
+      height: 124px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.38);
+      backdrop-filter: blur(8px);
+      border: 3px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.22), inset 0 0 16px rgba(255, 255, 255, 0.5);
+      z-index: 20;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #joystick-knob {
+      width: 52px;
+      height: 52px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      border: 3px solid #ffffff;
+      box-shadow: 0 6px 14px rgba(2, 132, 199, 0.45);
+      pointer-events: none;
+      transform: translate(0px, 0px);
+    }
+
+    @keyframes spinWrench {
+      0% { transform: rotate(-18deg); }
+      50% { transform: rotate(22deg); }
+      100% { transform: rotate(-18deg); }
+    }
+
+    .wrench-spin {
+      display: inline-block;
+      animation: spinWrench 1s ease-in-out infinite;
+    }
+
+    @keyframes pulsePrompt {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-4px) scale(1.03); }
+    }
+
+    .prompt-pulse {
+      animation: pulsePrompt 1.6s ease-in-out infinite;
+    }
+
+    /* Laptop OS Window Frame */
+    .laptop-bezel {
+      background: #1e293b;
+      border: 6px solid #475569;
+      border-radius: 28px;
+      box-shadow: 0 26px 60px rgba(15, 23, 42, 0.55), 0 0 0 4px rgba(255, 255, 255, 0.35);
+    }
+
+    #char-preview-canvas {
+      width: 100%;
+      height: 220px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, #e0f2fe 0%, #fef9c3 100%);
+      border: 3px solid #ffffff;
+      box-shadow: inset 0 0 20px rgba(255, 255, 255, 0.75);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- =====================================================================
+       FULLSCREEN 3D WORLD CANVAS (100m x 100m OPEN MAP)
+       ===================================================================== -->
+  <canvas id="world-canvas"></canvas>
+
+  <!-- =====================================================================
+       1. HOME SCREEN OVERLAY (3 MAIN OPTIONS: PLAY, EDIT CHARACTER, SETTING)
+       ===================================================================== -->
+  <section id="home-screen" class="screen-overlay">
+    <div class="cartoon-panel max-w-2xl w-full p-6 sm:p-8 text-center">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100 border-2 border-amber-300 text-amber-900 text-xs font-extrabold mb-3 shadow-sm">
+        <span>🌊 1000m × 1000m COLORFUL SEA WORLD</span>
+        <span>•</span>
+        <span>600-FRAME CHARACTERS &amp; 120-FRAME OBJECTS</span>
+      </div>
+
+      <h1 class="text-3xl sm:text-5xl font-bold text-slate-800 drop-shadow-sm mb-2">
+        Wrench &amp; Reverie <span class="text-sky-600">3D</span>
+      </h1>
+      <p class="text-xs sm:text-sm font-bold text-slate-600 max-w-lg mx-auto mb-6">
+        Explore a colorful <strong>1000m × 1000m</strong> island &amp; coastal station world bordered by a sparkling sea! Use the <strong>Station Laptop</strong> for missions, repair walk-in customer cars, eat snacks, hire staff, and visit Sunset Cove Beach, Pier 4, Stunt Lot &amp; Uncle Mango’s Farm.
+      </p>
+
+      <!-- 3 Main Home Options -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 max-w-xl mx-auto">
+        <button onclick="startPlayWithLoading()" class="btn-glossy bg-gradient-to-b from-emerald-400 via-green-500 to-emerald-600 text-white py-4 px-5 text-lg flex sm:flex-col items-center justify-center gap-2">
+          <span class="text-3xl">▶️</span>
+          <span>PLAY</span>
+        </button>
+
+        <button onclick="openScreen('edit-char-screen')" class="btn-glossy bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 text-slate-900 py-4 px-5 text-lg flex sm:flex-col items-center justify-center gap-2">
+          <span class="text-3xl">🎨</span>
+          <span>EDIT CHARACTER</span>
+        </button>
+
+        <button onclick="openScreen('setting-screen')" class="btn-glossy bg-gradient-to-b from-sky-400 via-blue-500 to-indigo-600 text-white py-4 px-5 text-lg flex sm:flex-col items-center justify-center gap-2">
+          <span class="text-3xl">⚙️</span>
+          <span>SETTING</span>
+        </button>
+      </div>
+
+      <div class="mt-6 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-center gap-3 text-xs font-extrabold text-slate-500">
+        <span>🕹️ Joystick + WASD/Arrows</span>
+        <span>💻 In-Station 3D Laptop</span>
+        <span>🚗 Walk-In Customers</span>
+        <span>🏖️ Beach, Cargo, Stunt &amp; Cow Map</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       2. EDIT CHARACTER SCREEN (3D LIVE PREVIEW + CUSTOMIZER)
+       ===================================================================== -->
+  <section id="edit-char-screen" class="screen-overlay screen-hidden">
+    <div class="cartoon-panel max-w-3xl w-full p-5 sm:p-7">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-2xl sm:text-3xl font-bold text-slate-800 flex items-center gap-2">
+            <span>🎨</span> Edit Character: Ray
+          </h2>
+          <p class="text-xs font-bold text-slate-500">Customize your 3D character before walking around the 100m × 100m world!</p>
+        </div>
+        <button onclick="openScreen('home-screen')" class="btn-glossy bg-gradient-to-b from-slate-200 to-slate-300 text-slate-800 px-3.5 py-2 text-xs sm:text-sm">
+          🏠 Home
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+        <div class="md:col-span-5 flex flex-col items-center gap-2.5">
+          <canvas id="char-preview-canvas"></canvas>
+          <div id="custom-ray-summary" class="text-xs font-extrabold text-slate-700 bg-white px-3 py-1.5 rounded-xl border border-slate-200">
+            Midnight Hair • Sky Blue Overalls • Sunny Scarf • 600f Cycle
+          </div>
+          <div class="text-[11px] font-bold text-slate-500">Drag preview to rotate 3D Ray (600-frame motion loop)</div>
+        </div>
+
+        <div class="md:col-span-7 space-y-3 text-left">
+          <div>
+            <label class="block text-xs font-extrabold uppercase text-slate-600 mb-1">Hair Color</label>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="setRayOption('hairColor', '#1e293b', 'Midnight')" class="btn-glossy bg-slate-800 text-white px-3 py-1.5 text-xs">Midnight</button>
+              <button onclick="setRayOption('hairColor', '#f97316', 'Sunset Orange')" class="btn-glossy bg-orange-500 text-white px-3 py-1.5 text-xs">Sunset Orange</button>
+              <button onclick="setRayOption('hairColor', '#2563eb', 'Cobalt Blue')" class="btn-glossy bg-blue-600 text-white px-3 py-1.5 text-xs">Cobalt Blue</button>
+              <button onclick="setRayOption('hairColor', '#ec4899', 'Sakura Pink')" class="btn-glossy bg-pink-500 text-white px-3 py-1.5 text-xs">Sakura Pink</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-extrabold uppercase text-slate-600 mb-1">Outfit / Overalls Color</label>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="setRayOption('outfitColor', '#0284c7', 'Sky Blue')" class="btn-glossy bg-sky-500 text-white px-3 py-1.5 text-xs">Sky Blue</button>
+              <button onclick="setRayOption('outfitColor', '#10b981', 'Mint Green')" class="btn-glossy bg-emerald-500 text-white px-3 py-1.5 text-xs">Mint Green</button>
+              <button onclick="setRayOption('outfitColor', '#f43f5e', 'Ruby Red')" class="btn-glossy bg-rose-500 text-white px-3 py-1.5 text-xs">Ruby Red</button>
+              <button onclick="setRayOption('outfitColor', '#8b5cf6', 'Royal Violet')" class="btn-glossy bg-violet-500 text-white px-3 py-1.5 text-xs">Royal Violet</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-extrabold uppercase text-slate-600 mb-1">Scarf / Bandana Color</label>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="setRayOption('scarfColor', '#facc15', 'Sunny Yellow')" class="btn-glossy bg-amber-300 text-slate-900 px-3 py-1.5 text-xs">Sunny Yellow</button>
+              <button onclick="setRayOption('scarfColor', '#38bdf8', 'Ocean Cyan')" class="btn-glossy bg-sky-300 text-slate-900 px-3 py-1.5 text-xs">Ocean Cyan</button>
+              <button onclick="setRayOption('scarfColor', '#fb7185', 'Coral Pink')" class="btn-glossy bg-rose-300 text-slate-900 px-3 py-1.5 text-xs">Coral Pink</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-extrabold uppercase text-slate-600 mb-1">Skin Tone</label>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="setRayOption('skinColor', '#ffedd5', 'Warm Peach')" class="btn-glossy bg-orange-100 text-slate-900 px-3 py-1.5 text-xs">Warm Peach</button>
+              <button onclick="setRayOption('skinColor', '#fed7aa', 'Sunlit Tan')" class="btn-glossy bg-amber-200 text-slate-900 px-3 py-1.5 text-xs">Sunlit Tan</button>
+              <button onclick="setRayOption('skinColor', '#d97706', 'Golden Bronze')" class="btn-glossy bg-amber-500 text-white px-3 py-1.5 text-xs">Golden Bronze</button>
+              <button onclick="setRayOption('skinColor', '#92400e', 'Rich Espresso')" class="btn-glossy bg-amber-800 text-white px-3 py-1.5 text-xs">Rich Espresso</button>
+            </div>
+          </div>
+
+          <div class="pt-2 flex flex-wrap gap-2.5">
+            <button onclick="startPlayWithLoading()" class="btn-glossy bg-gradient-to-r from-emerald-400 to-green-600 text-white px-5 py-2.5 text-sm">
+              ✅ Save &amp; Play in 100m World
+            </button>
+            <button onclick="openScreen('home-screen')" class="btn-glossy bg-gradient-to-r from-amber-300 to-orange-400 text-slate-900 px-4 py-2.5 text-sm">
+              Save &amp; Back Home
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       3. SETTING SCREEN OVERLAY
+       ===================================================================== -->
+  <section id="setting-screen" class="screen-overlay screen-hidden">
+    <div class="cartoon-panel max-w-xl w-full p-6 sm:p-7 text-left">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-2xl sm:text-3xl font-bold text-slate-800 flex items-center gap-2">
+            <span>⚙️</span> World &amp; Graphics Settings
+          </h2>
+          <p class="text-xs font-bold text-slate-500">Adjust shadow detail, lighting mood, camera angle, and sound effects.</p>
+        </div>
+        <button onclick="openScreen('home-screen')" class="btn-glossy bg-gradient-to-b from-slate-200 to-slate-300 text-slate-800 px-3.5 py-2 text-xs sm:text-sm">
+          🏠 Home
+        </button>
+      </div>
+
+      <div class="space-y-3.5">
+        <div class="bg-white/85 border-2 border-white rounded-2xl p-3.5">
+          <div class="text-xs font-extrabold uppercase text-slate-600 mb-2">Shadow &amp; Graphics Mode</div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btn-shadow-high" onclick="setShadowMode('high')" class="btn-glossy bg-sky-500 text-white py-2 px-3 text-xs">
+              🌟 High Soft Shadows
+            </button>
+            <button id="btn-shadow-fast" onclick="setShadowMode('fast')" class="btn-glossy bg-slate-200 text-slate-800 py-2 px-3 text-xs">
+              🚀 Fast Performance
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white/85 border-2 border-white rounded-2xl p-3.5">
+          <div class="text-xs font-extrabold uppercase text-slate-600 mb-2">World Lighting Mode</div>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="setLightingMode('morning')" class="btn-glossy bg-amber-200 text-slate-900 py-2 px-2 text-xs">☀️ Morning Sun</button>
+            <button onclick="setLightingMode('sunset')" class="btn-glossy bg-rose-200 text-slate-900 py-2 px-2 text-xs">🌅 Golden Sunset</button>
+            <button onclick="setLightingMode('night')" class="btn-glossy bg-indigo-600 text-white py-2 px-2 text-xs">🌙 Moonlit Night</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="bg-white/85 border-2 border-white rounded-2xl p-3.5">
+            <div class="text-xs font-extrabold uppercase text-slate-600 mb-2">Camera View Mode</div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button id="btn-cam-follow" onclick="setCameraMode('follow')" class="btn-glossy bg-emerald-500 text-white py-1.5 px-2 text-xs">🎥 Follow</button>
+              <button id="btn-cam-overhead" onclick="setCameraMode('overhead')" class="btn-glossy bg-slate-200 text-slate-800 py-1.5 px-2 text-xs">🦅 Overhead</button>
+            </div>
+          </div>
+
+          <div class="bg-white/85 border-2 border-white rounded-2xl p-3.5 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-extrabold text-slate-800">🔊 Sound Effects</div>
+              <div class="text-[11px] font-bold text-slate-500">Web Audio chimes</div>
+            </div>
+            <button id="btn-setting-sound" onclick="toggleSound(); syncSettingsUI();" class="btn-glossy bg-sky-500 text-white px-3.5 py-2 text-xs">
+              ON
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-5 flex justify-end">
+        <button onclick="openScreen('home-screen')" class="btn-glossy bg-gradient-to-r from-amber-300 to-orange-400 text-slate-900 px-5 py-2.5 text-sm">
+          Done
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       4. STATION LOADING SCREEN OVERLAY
+       ===================================================================== -->
+  <section id="loading-screen" class="screen-overlay screen-hidden">
+    <div class="cartoon-panel max-w-md w-full p-7 text-center">
+      <div class="text-5xl mb-3"><span class="wrench-spin">🔧</span> 🌊</div>
+      <h2 class="text-2xl font-bold text-slate-800 mb-1">Loading 1000m × 1000m Sea World</h2>
+      <p id="loading-status" class="text-xs sm:text-sm font-extrabold text-sky-700 mb-4">
+        Preparing Colorful Station, Sea Shoreline, 600f Rigs &amp; Laptop OS...
+      </p>
+
+      <div class="w-full h-4 bg-slate-200 rounded-full overflow-hidden border-2 border-white shadow-inner mb-2">
+        <div id="loading-bar" class="h-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-400 rounded-full transition-all duration-150" style="width: 0%"></div>
+      </div>
+      <div id="loading-pct" class="text-xs font-extrabold text-slate-500 mb-3">0%</div>
+
+      <div id="loading-tip" class="text-xs font-bold text-slate-600 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
+        💡 Walk to the glowing Laptop inside the station and press E (or tap Interact) to manage missions, food &amp; staff!
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       5. FULLSCREEN 3D GAMEPLAY HUD (ACTIVE WHEN PLAYING IN 100m x 100m WORLD)
+       ===================================================================== -->
+  <div id="gameplay-hud" class="fixed inset-0 z-10 pointer-events-none hidden">
+
+    <!-- TOP HUD BAR -->
+    <div class="p-2.5 sm:p-4 flex flex-wrap items-start justify-between gap-2">
+      <!-- Top-Left: Stats + Active Mission Tracker -->
+      <div class="flex flex-col gap-2 pointer-events-auto max-w-full">
+        <div class="cartoon-panel px-3 py-2 flex flex-wrap items-center gap-2 sm:gap-3">
+          <div class="flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 rounded-xl px-2.5 py-1">
+            <span>💰</span>
+            <span id="hud-cash" class="text-xs sm:text-sm font-extrabold text-emerald-900">$250</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 bg-sky-50 border border-sky-200 rounded-xl px-2.5 py-1">
+            <span>⚡</span>
+            <span id="hud-energy" class="text-xs sm:text-sm font-extrabold text-sky-900">85%</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 bg-orange-50 border border-orange-200 rounded-xl px-2.5 py-1">
+            <span>🍙</span>
+            <span id="hud-hunger" class="text-xs sm:text-sm font-extrabold text-orange-900">20%</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1">
+            <span>🔧</span>
+            <span id="hud-tool" class="text-xs font-extrabold text-amber-900">Wrench</span>
+          </div>
+
+          <button onclick="openLaptopOS('missions')" class="btn-glossy bg-gradient-to-r from-sky-400 to-indigo-500 text-white px-2.5 py-1 text-xs">
+            💻 Laptop
+          </button>
+
+          <button onclick="openScreen('home-screen')" class="btn-glossy bg-gradient-to-r from-slate-200 to-slate-300 text-slate-800 px-2.5 py-1 text-xs">
+            🏠 Home
+          </button>
+        </div>
+
+        <!-- Active Mission Objective Pill -->
+        <div class="cartoon-panel px-3.5 py-2 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-[10px] font-extrabold uppercase text-sky-600">Active Mission Waypoint</div>
+            <div id="hud-mission-title" class="text-xs sm:text-sm font-extrabold text-slate-800">
+              🔧 Bay 1: Repair Customer Vehicle (0/4 Parts)
+            </div>
+          </div>
+          <span id="hud-coords" class="text-[11px] font-extrabold bg-slate-100 text-slate-600 px-2 py-1 rounded-lg">
+            X: 0m, Z: 12m
+          </span>
+        </div>
+      </div>
+
+      <!-- Top-Right: 1000m x 1000m Radar Mini-Map -->
+      <div class="cartoon-panel p-2 pointer-events-auto flex flex-col items-center">
+        <canvas id="minimap-canvas" width="128" height="128" class="rounded-xl border-2 border-slate-200 bg-sky-100"></canvas>
+        <div class="text-[10px] font-extrabold text-slate-600 mt-1">1000m × 1000m Sea Map</div>
+      </div>
+    </div>
+
+    <!-- CENTER-BOTTOM CONTEXTUAL INTERACT PROMPT -->
+    <div id="interact-banner" class="fixed bottom-36 sm:bottom-28 left-1/2 -translate-x-1/2 pointer-events-auto hidden">
+      <button onclick="triggerInteraction()" class="btn-glossy prompt-pulse bg-gradient-to-r from-amber-300 via-yellow-300 to-orange-400 text-slate-900 px-5 py-2.5 text-xs sm:text-sm font-extrabold shadow-xl flex items-center gap-2">
+        <span id="interact-icon">💻</span>
+        <span id="interact-label">Press [E] or Tap to Open Station Laptop</span>
+      </button>
+    </div>
+
+    <!-- SPEECH BUBBLE TOAST (NON-BLOCKING CHARACTER REACTIONS) -->
+    <div id="toast-banner" class="fixed top-28 left-1/2 -translate-x-1/2 pointer-events-none hidden max-w-md w-[90%]">
+      <div class="cartoon-panel px-4 py-2.5 flex items-center gap-3 border-amber-300">
+        <span id="toast-emoji" class="text-2xl">✨</span>
+        <div>
+          <div id="toast-speaker" class="text-xs font-extrabold text-sky-700">Maya "Sparkplug"</div>
+          <div id="toast-text" class="text-xs sm:text-sm font-bold text-slate-800">Welcome to the 100m Station World!</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ON-SCREEN VIRTUAL JOYSTICK (BOTTOM-LEFT) -->
+    <div id="joystick-zone" class="pointer-events-auto" title="Drag to Walk">
+      <div id="joystick-knob"></div>
+    </div>
+
+    <!-- ON-SCREEN ACTION & JUMP BUTTONS (BOTTOM-RIGHT) -->
+    <div class="fixed bottom-6 right-6 flex flex-col items-end gap-2.5 pointer-events-auto">
+      <div class="flex items-center gap-2">
+        <button onclick="rotateCameraBy(-0.45)" class="btn-glossy bg-white/90 text-slate-800 w-11 h-11 text-sm font-extrabold" title="Rotate Camera Left (Q)">↺</button>
+        <button onclick="rotateCameraBy(0.45)" class="btn-glossy bg-white/90 text-slate-800 w-11 h-11 text-sm font-extrabold" title="Rotate Camera Right (E)">↻</button>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <button onclick="playerJump()" class="btn-glossy bg-gradient-to-b from-sky-400 to-blue-600 text-white px-4 py-3 text-xs sm:text-sm font-extrabold">
+          ⬆️ Jump
+        </button>
+        <button onclick="triggerInteraction()" class="btn-glossy bg-gradient-to-b from-emerald-400 to-green-600 text-white px-5 py-3.5 text-sm sm:text-base font-extrabold">
+          ⚡ Interact [E]
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       6. IN-STATION 3D LAPTOP WORKSTATION OS MODAL
+       ===================================================================== -->
+  <div id="laptop-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-5 z-40">
+    <div class="laptop-bezel max-w-4xl w-full overflow-hidden flex flex-col max-h-[90vh]">
+      <!-- Laptop Top OS Title Bar -->
+      <div class="bg-slate-800 text-white px-4 py-2.5 flex items-center justify-between border-b border-slate-700">
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-rose-400 inline-block"></span>
+          <span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span>
+          <span class="w-3 h-3 rounded-full bg-emerald-400 inline-block"></span>
+          <span class="ml-2 font-cartoon text-sm sm:text-base text-sky-300">💻 GearDen StationOS v4.2 — Ray’s Workstation</span>
+        </div>
+        <button onclick="closeLaptopOS()" class="btn-glossy bg-rose-500 text-white px-3 py-1 text-xs">
+          Close Laptop ✕
+        </button>
+      </div>
+
+      <!-- Laptop Navigation Tabs -->
+      <div class="bg-slate-100 px-3 pt-2.5 border-b border-slate-200 flex flex-wrap gap-2">
+        <button id="tab-btn-missions" onclick="switchLaptopTab('missions')" class="btn-glossy bg-sky-500 text-white px-3.5 py-2 text-xs sm:text-sm">
+          🗺️ Missions &amp; Waypoints
+        </button>
+        <button id="tab-btn-tools" onclick="switchLaptopTab('tools')" class="btn-glossy bg-white text-slate-800 px-3.5 py-2 text-xs sm:text-sm">
+          🧰 Tools &amp; Bay Upgrades
+        </button>
+        <button id="tab-btn-hire" onclick="switchLaptopTab('hire')" class="btn-glossy bg-white text-slate-800 px-3.5 py-2 text-xs sm:text-sm">
+          👷 Hire Staff
+        </button>
+        <button id="tab-btn-food" onclick="switchLaptopTab('food')" class="btn-glossy bg-white text-slate-800 px-3.5 py-2 text-xs sm:text-sm">
+          🍱 Snacks &amp; Survival
+        </button>
+      </div>
+
+      <!-- Laptop OS Body Content -->
+      <div class="bg-gradient-to-b from-sky-50 to-white p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
+
+        <!-- TAB 1: MISSIONS & WAYPOINTS -->
+        <div id="laptop-tab-missions" class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-lg font-bold text-slate-800">Active Station &amp; Town Missions</h3>
+              <p class="text-xs font-bold text-slate-500">Select a mission to set your 3D glowing waypoint beam and mini-map marker!</p>
+            </div>
+            <button onclick="spawnCustomerCarInBay(); closeLaptopOS();" class="btn-glossy bg-emerald-500 text-white px-3.5 py-2 text-xs">
+              🚗 Call Next Customer Car to Bay
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="bg-white border-2 border-sky-200 rounded-2xl p-3.5 flex flex-col justify-between gap-2">
+              <div>
+                <div class="text-sm font-extrabold text-sky-800">1. 🔧 Bay 1 Customer Car Repair</div>
+                <p class="text-xs font-semibold text-slate-600 mt-1">
+                  Walk to the car parked in the station bay, equip the right tool, and repair its 4 glowing parts!
+                </p>
+              </div>
+              <button onclick="setMissionWaypoint('repair_bay', '🔧 Bay 1: Repair Customer Car', 0, -4)" class="btn-glossy bg-sky-500 text-white py-2 px-3 text-xs">
+                Set Waypoint to Bay 1
+              </button>
+            </div>
+
+            <div class="bg-white border-2 border-teal-200 rounded-2xl p-3.5 flex flex-col justify-between gap-2">
+              <div>
+                <div class="text-sm font-extrabold text-teal-800">2. 🏖️ Beach Date with Hana (South-East Coast)</div>
+                <p class="text-xs font-semibold text-slate-600 mt-1">
+                  Walk to Sunset Cove Beach (+340m, +340m) by the sea to meet Hana for a seaside picnic (+50 Energy, -60 Hunger).
+                </p>
+              </div>
+              <button onclick="setMissionWaypoint('beach_date', '🏖️ Sunset Cove: Picnic with Hana', 340, 340)" class="btn-glossy bg-teal-500 text-white py-2 px-3 text-xs">
+                Set Waypoint to Sunset Cove
+              </button>
+            </div>
+
+            <div class="bg-white border-2 border-amber-200 rounded-2xl p-3.5 flex flex-col justify-between gap-2">
+              <div>
+                <div class="text-sm font-extrabold text-amber-800">3. 🕵️ Steal Mystery Car (North-West Pier 4)</div>
+                <p class="text-xs font-semibold text-slate-600 mt-1">
+                  Sneak over to Pier 4 Cargo Yard (-340m, -340m) and grab the unlocked lime prototype car for +$300!
+                </p>
+              </div>
+              <button onclick="setMissionWaypoint('steal_car', '🕵️ Pier 4: Sneak-Steal Prototype Car', -340, -340)" class="btn-glossy bg-amber-400 text-slate-900 py-2 px-3 text-xs">
+                Set Waypoint to Pier 4
+              </button>
+            </div>
+
+            <div class="bg-white border-2 border-rose-200 rounded-2xl p-3.5 flex flex-col justify-between gap-2">
+              <div>
+                <div class="text-sm font-extrabold text-rose-800">4. 💥 Stunt Lot Promo Smash (North-East)</div>
+                <p class="text-xs font-semibold text-slate-600 mt-1">
+                  Walk to the Stunt Lot (+340m, -340m) and whack the clunker car with your Cartoon Mallet for +3 customers!
+                </p>
+              </div>
+              <button onclick="setMissionWaypoint('stunt_smash', '💥 Stunt Lot: Whack Junker for Promo', 340, -340)" class="btn-glossy bg-rose-500 text-white py-2 px-3 text-xs">
+                Set Waypoint to Stunt Lot
+              </button>
+            </div>
+
+            <div class="bg-white border-2 border-indigo-200 rounded-2xl p-3.5 flex flex-col justify-between gap-2 md:col-span-2">
+              <div>
+                <div class="text-sm font-extrabold text-indigo-800">5. 🌙 Sneak Cow Mission at Uncle Mango’s Farm (South-West)</div>
+                <p class="text-xs font-semibold text-slate-600 mt-1">
+                  Walk to Uncle Mango’s Farm (-340m, +340m) and lead Moo-Moo the spotted cow back for a comedy bonus (+$150)!
+                </p>
+              </div>
+              <button onclick="setMissionWaypoint('cow_sneak', '🐄 Uncle Mango Farm: Lead Moo-Moo Cow', -340, 340)" class="btn-glossy bg-indigo-600 text-white py-2 px-3 text-xs">
+                Set Waypoint to Uncle Mango’s Farm
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: TOOLS & GARAGE UPGRADES -->
+        <div id="laptop-tab-tools" class="hidden space-y-3">
+          <h3 class="text-lg font-bold text-slate-800">Select Active Repair Tool</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button onclick="equipTool('Wrench')" class="btn-glossy bg-sky-100 text-slate-900 p-3.5 text-left flex items-center gap-3">
+              <span class="text-3xl">🔧</span>
+              <div>
+                <div class="text-sm font-extrabold">Torque Wrench</div>
+                <div class="text-xs text-slate-600">Repairs Serpentine Belt &amp; Engine Bolts</div>
+              </div>
+            </button>
+
+            <button onclick="equipTool('Jumper')" class="btn-glossy bg-amber-100 text-slate-900 p-3.5 text-left flex items-center gap-3">
+              <span class="text-3xl">⚡</span>
+              <div>
+                <div class="text-sm font-extrabold">Jumper Pack &amp; Brush</div>
+                <div class="text-xs text-slate-600">Repairs Engine Battery &amp; Alternator</div>
+              </div>
+            </button>
+
+            <button onclick="equipTool('TirePump')" class="btn-glossy bg-emerald-100 text-slate-900 p-3.5 text-left flex items-center gap-3">
+              <span class="text-3xl">🛞</span>
+              <div>
+                <div class="text-sm font-extrabold">Tire Iron &amp; Air Pump</div>
+                <div class="text-xs text-slate-600">Repairs Front &amp; Rear Tires</div>
+              </div>
+            </button>
+
+            <button onclick="equipTool('Mallet')" class="btn-glossy bg-rose-100 text-slate-900 p-3.5 text-left flex items-center gap-3">
+              <span class="text-3xl">🔨</span>
+              <div>
+                <div class="text-sm font-extrabold">Cartoon Mallet</div>
+                <div class="text-xs text-slate-600">Used for Stunt Lot Promo Smash!</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 3: HIRE STAFF -->
+        <div id="laptop-tab-hire" class="hidden space-y-3">
+          <h3 class="text-lg font-bold text-slate-800">Hire Station Employees</h3>
+          <div class="space-y-3">
+            <div class="bg-white border-2 border-sky-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-sm font-extrabold text-slate-800">😪🔧 Pip — Junior Bolt-Master</div>
+                <div class="text-xs font-bold text-slate-600">Automatically repairs damaged parts on parked customer cars every few seconds!</div>
+              </div>
+              <button id="laptop-hire-pip" onclick="hireStaff('pip', 80)" class="btn-glossy bg-sky-500 text-white px-4 py-2 text-xs whitespace-nowrap">
+                Hire ($80)
+              </button>
+            </div>
+
+            <div class="bg-white border-2 border-pink-200 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-sm font-extrabold text-slate-800">🎀📋 Luna — Customer Greeting Star</div>
+                <div class="text-xs font-bold text-slate-600">Greets walk-in customers with anime sparkles and adds +$40 tip to every completed car!</div>
+              </div>
+              <button id="laptop-hire-luna" onclick="hireStaff('luna', 60)" class="btn-glossy bg-pink-500 text-white px-4 py-2 text-xs whitespace-nowrap">
+                Hire ($60)
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: SNACKS & SURVIVAL -->
+        <div id="laptop-tab-food" class="hidden space-y-3">
+          <h3 class="text-lg font-bold text-slate-800">Order Snacks &amp; Meals (Restore Energy &amp; Reduce Hunger)</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button onclick="consumeFood('Honey Bun & Juice', 15, 25, 30)" class="btn-glossy bg-amber-100 text-slate-900 p-3 flex items-center justify-between text-left">
+              <div>
+                <div class="text-sm font-extrabold">🥐 Honey Bun &amp; Juice</div>
+                <div class="text-xs text-emerald-700 font-bold">+25 Energy • -30 Hunger</div>
+              </div>
+              <span class="font-extrabold bg-amber-300 px-2.5 py-1 rounded-xl text-xs">$15</span>
+            </button>
+
+            <button onclick="consumeFood('Garage Bento Lunch', 30, 45, 55)" class="btn-glossy bg-sky-100 text-slate-900 p-3 flex items-center justify-between text-left">
+              <div>
+                <div class="text-sm font-extrabold">🍱 Garage Bento Lunch</div>
+                <div class="text-xs text-emerald-700 font-bold">+45 Energy • -55 Hunger</div>
+              </div>
+              <span class="font-extrabold bg-sky-300 px-2.5 py-1 rounded-xl text-xs">$30</span>
+            </button>
+
+            <button onclick="consumeFood('Mrs. Alvarez Lemon Tart', 20, 35, 40)" class="btn-glossy bg-lime-100 text-slate-900 p-3 flex items-center justify-between text-left">
+              <div>
+                <div class="text-sm font-extrabold">🥧 Lemon Tart</div>
+                <div class="text-xs text-emerald-700 font-bold">+35 Energy • -40 Hunger</div>
+              </div>
+              <span class="font-extrabold bg-lime-300 px-2.5 py-1 rounded-xl text-xs">$20</span>
+            </button>
+
+            <button onclick="consumeFood('Midnight Noodle Cup', 12, 20, 35)" class="btn-glossy bg-rose-100 text-slate-900 p-3 flex items-center justify-between text-left">
+              <div>
+                <div class="text-sm font-extrabold">🍜 Late-Night Noodles</div>
+                <div class="text-xs text-emerald-700 font-bold">+20 Energy • -35 Hunger</div>
+              </div>
+              <span class="font-extrabold bg-rose-300 px-2.5 py-1 rounded-xl text-xs">$12</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       JAVASCRIPT: 100m x 100m THREE.JS WORLD, JOYSTICK/KEYBOARD WALKING & SYSTEMS
+       ===================================================================== -->
+  <script>
+    /**
+     * =========================================================================
+     * 1. WEB AUDIO SOUND EFFECTS
+     * =========================================================================
+     */
+    const SoundFX = {
+      enabled: true,
+      ctx: null,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+      },
+      tone(freq, type = 'sine', dur = 0.14, vol = 0.11, slide = null) {
+        if (!this.enabled) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          if (slide) osc.frequency.exponentialRampToValueAtTime(slide, this.ctx.currentTime + dur);
+          gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start();
+          osc.stop(this.ctx.currentTime + dur);
+        } catch (e) {}
+      },
+      click() { this.tone(540, 'triangle', 0.08, 0.11, 780); },
+      jump() { this.tone(280, 'sine', 0.16, 0.12, 540); },
+      repair() { this.tone(300, 'square', 0.09, 0.09, 440); },
+      wrong() { this.tone(210, 'sawtooth', 0.22, 0.10, 130); },
+      chime() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          setTimeout(() => this.tone(f, 'triangle', 0.2, 0.13), i * 85);
+        });
+      },
+      moo() { this.tone(150, 'sawtooth', 0.45, 0.11, 120); },
+      bonk() { this.tone(175, 'square', 0.18, 0.14, 70); }
+    };
+
+    function toggleSound() {
+      SoundFX.enabled = !SoundFX.enabled;
+      if (SoundFX.enabled) SoundFX.click();
+    }
+
+    /**
+     * =========================================================================
+     * 2. GLOBAL GAME STATE & CHARACTER CUSTOMIZATION
+     * =========================================================================
+     */
+    const RayLook = {
+      hairColor: '#1e293b',
+      hairName: 'Midnight',
+      outfitColor: '#0284c7',
+      outfitName: 'Sky Blue',
+      scarfColor: '#facc15',
+      scarfName: 'Sunny Yellow',
+      skinColor: '#fed7aa',
+      skinName: 'Sunlit Tan'
+    };
+
+    const Settings = {
+      shadows: 'high',     // 'high' | 'fast'
+      lighting: 'morning', // 'morning' | 'sunset' | 'night'
+      cameraMode: 'follow' // 'follow' | 'overhead'
+    };
+
+    const Game = {
+      isPlaying: false,
+      cash: 250,
+      energy: 85,
+      hunger: 20,
+      equippedTool: 'Wrench',
+      hired: { pip: false, luna: false },
+      activeMission: {
+        id: 'repair_bay',
+        title: '🔧 Bay 1: Repair Customer Vehicle',
+        wx: 0,
+        wz: -4
+      },
+      customerCar: null,
+      stealDone: false,
+      stuntHits: 0,
+      cowFollowing: false,
+      cowDelivered: false
+    };
+
+    let toastTimeout = null;
+    function showToast(speaker, emoji, text) {
+      const banner = document.getElementById('toast-banner');
+      document.getElementById('toast-speaker').textContent = speaker;
+      document.getElementById('toast-emoji').textContent = emoji;
+      document.getElementById('toast-text').textContent = text;
+      banner.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => banner.classList.add('hidden'), 4200);
+    }
+
+    /**
+     * =========================================================================
+     * 3. SCREEN NAVIGATION, LOADING SCREEN & SETTINGS
+     * =========================================================================
+     */
+    function openScreen(screenId) {
+      SoundFX.click();
+      ['home-screen', 'edit-char-screen', 'setting-screen', 'loading-screen'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (id === screenId) el.classList.remove('screen-hidden');
+        else el.classList.add('screen-hidden');
+      });
+
+      const hud = document.getElementById('gameplay-hud');
+      if (screenId === 'none') {
+        Game.isPlaying = true;
+        hud.classList.remove('hidden');
+      } else {
+        Game.isPlaying = false;
+        hud.classList.add('hidden');
+      }
+
+      if (screenId === 'edit-char-screen') {
+        resizeCharPreview();
+        rebuildCharPreview();
+      } else if (screenId === 'setting-screen') {
+        syncSettingsUI();
+      }
+    }
+
+    function startPlayWithLoading() {
+      SoundFX.chime();
+      openScreen('loading-screen');
+      const bar = document.getElementById('loading-bar');
+      const pct = document.getElementById('loading-pct');
+      const status = document.getElementById('loading-status');
+      let p = 0;
+      bar.style.width = '0%';
+      pct.textContent = '0%';
+
+      const timer = setInterval(() => {
+        p += 15;
+        if (p > 100) p = 100;
+        bar.style.width = `${p}%`;
+        pct.textContent = `${p}%`;
+
+        if (p < 45) status.textContent = 'Building 1000m × 1000m Sea Shoreline, Colorful Districts & Station...';
+        else if (p < 80) status.textContent = 'Baking 600-Frame Character Cycles & 120-Frame Object Rigs...';
+        else status.textContent = 'Ready! Entering 1000m Colorful Sea World...';
+
+        if (p >= 100) {
+          clearInterval(timer);
+          setTimeout(() => {
+            openScreen('none');
+            if (!Game.customerCar) spawnCustomerCarInBay();
+            updateHUD();
+            showToast('Maya "Sparkplug"', '🌊', 'Welcome to the 1000m Colorful Sea World! Walk to the glowing Laptop in the station!');
+          }, 260);
+        }
+      }, 90);
+    }
+
+    function setRayOption(key, value, label) {
+      SoundFX.click();
+      RayLook[key] = value;
+      if (key === 'hairColor') RayLook.hairName = label;
+      if (key === 'outfitColor') RayLook.outfitName = label;
+      if (key === 'scarfColor') RayLook.scarfName = label;
+      if (key === 'skinColor') RayLook.skinName = label;
+
+      document.getElementById('custom-ray-summary').textContent =
+        `${RayLook.hairName} Hair • ${RayLook.outfitName} Overalls • ${RayLook.scarfName} • 600f Cycle`;
+      rebuildCharPreview();
+      rebuildWorldPlayerMesh();
+    }
+
+    function setShadowMode(mode) {
+      SoundFX.click();
+      Settings.shadows = mode;
+      applyRendererShadows();
+      syncSettingsUI();
+    }
+
+    function setLightingMode(mode) {
+      SoundFX.click();
+      Settings.lighting = mode;
+      applyWorldLighting();
+      syncSettingsUI();
+    }
+
+    function setCameraMode(mode) {
+      SoundFX.click();
+      Settings.cameraMode = mode;
+      syncSettingsUI();
+    }
+
+    function syncSettingsUI() {
+      document.getElementById('btn-shadow-high').className =
+        `btn-glossy py-2 px-3 text-xs ${Settings.shadows === 'high' ? 'bg-sky-500 text-white' : 'bg-slate-200 text-slate-800'}`;
+      document.getElementById('btn-shadow-fast').className =
+        `btn-glossy py-2 px-3 text-xs ${Settings.shadows === 'fast' ? 'bg-sky-500 text-white' : 'bg-slate-200 text-slate-800'}`;
+      document.getElementById('btn-cam-follow').className =
+        `btn-glossy py-1.5 px-2 text-xs ${Settings.cameraMode === 'follow' ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-800'}`;
+      document.getElementById('btn-cam-overhead').className =
+        `btn-glossy py-1.5 px-2 text-xs ${Settings.cameraMode === 'overhead' ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-800'}`;
+      document.getElementById('btn-setting-sound').textContent = SoundFX.enabled ? 'ON' : 'OFF';
+    }
+
+    /**
+     * =========================================================================
+     * 4. LAPTOP OS & GAMEPLAY SYSTEMS (MISSIONS, TOOLS, HIRING, FOOD)
+     * =========================================================================
+     */
+    function openLaptopOS(tabName = 'missions') {
+      SoundFX.click();
+      const modal = document.getElementById('laptop-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      switchLaptopTab(tabName);
+    }
+
+    function closeLaptopOS() {
+      SoundFX.click();
+      const modal = document.getElementById('laptop-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function switchLaptopTab(tabName) {
+      ['missions', 'tools', 'hire', 'food'].forEach(t => {
+        document.getElementById(`laptop-tab-${t}`).classList.toggle('hidden', t !== tabName);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        btn.className = `btn-glossy px-3.5 py-2 text-xs sm:text-sm ${t === tabName ? 'bg-sky-500 text-white' : 'bg-white text-slate-800'}`;
+      });
+    }
+
+    function setMissionWaypoint(id, title, wx, wz) {
+      SoundFX.chime();
+      Game.activeMission = { id, title, wx, wz };
+      if (waypointBeam) {
+        waypointBeam.position.set(wx, 3.5, wz);
+      }
+      updateHUD();
+      closeLaptopOS();
+      showToast('GearDen OS', '🧭', `Waypoint set: ${title}`);
+    }
+
+    function equipTool(toolName) {
+      SoundFX.click();
+      Game.equippedTool = toolName;
+      updateHUD();
+      closeLaptopOS();
+      showToast('Ray', '🧰', `Equipped ${toolName}!`);
+    }
+
+    function hireStaff(who, cost) {
+      if (Game.hired[who]) return;
+      if (Game.cash < cost) {
+        SoundFX.wrong();
+        showToast('Maya', '💦', `Not enough cash ($${cost} needed) to hire ${who === 'pip' ? 'Pip' : 'Luna'}!`);
+        return;
+      }
+      Game.cash -= cost;
+      Game.hired[who] = true;
+      SoundFX.chime();
+      const btn = document.getElementById(`laptop-hire-${who}`);
+      if (btn) {
+        btn.textContent = 'Hired ✅';
+        btn.disabled = true;
+      }
+      updateHUD();
+      showToast('Maya', '🎉', who === 'pip' ? 'Pip joined! He will auto-repair car parts in the bay!' : 'Luna joined! +$40 tip bonus on every repaired car!');
+    }
+
+    function consumeFood(name, cost, energyGain, hungerLoss) {
+      if (Game.cash < cost) {
+        SoundFX.wrong();
+        showToast('Maya', '💦', `Not enough cash ($${cost}) for ${name}!`);
+        return;
+      }
+      Game.cash -= cost;
+      Game.energy = Math.min(100, Game.energy + energyGain);
+      Game.hunger = Math.max(0, Game.hunger - hungerLoss);
+      SoundFX.chime();
+      spawnSparkleBurst(playerGroup.position.x, 1.8, playerGroup.position.z, 18);
+      updateHUD();
+      closeLaptopOS();
+      showToast('Ray', '🍱', `Ate ${name}! Energy +${energyGain}%, Hunger -${hungerLoss}%!`);
+    }
+
+    function updateHUD() {
+      document.getElementById('hud-cash').textContent = `$${Game.cash}`;
+      document.getElementById('hud-energy').textContent = `${Math.round(Game.energy)}%`;
+      document.getElementById('hud-hunger').textContent = `${Math.round(Game.hunger)}%`;
+      document.getElementById('hud-tool').textContent = Game.equippedTool;
+
+      let missionLabel = Game.activeMission.title;
+      if (Game.activeMission.id === 'repair_bay' && Game.customerCar) {
+        const fixedCount = Game.customerCar.parts.filter(p => p.fixed).length;
+        missionLabel = `🔧 Bay 1: Repair ${Game.customerCar.name} (${fixedCount}/${Game.customerCar.parts.length} Parts)`;
+      }
+      document.getElementById('hud-mission-title').textContent = missionLabel;
+
+      if (playerGroup) {
+        document.getElementById('hud-coords').textContent =
+          `X: ${Math.round(playerGroup.position.x)}m, Z: ${Math.round(playerGroup.position.z)}m`;
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 5. THREE.JS 1000m x 1000m COLORFUL SEA WORLD & >100f / >500f RIGS
+     * =========================================================================
+     */
+    const worldCanvas = document.getElementById('world-canvas');
+    let scene, camera, renderer, sunLight, hemiLight;
+    let playerGroup, waypointBeam, seaMesh, beachWaterMesh;
+    let bayCarGroup, bayCustomerGroup, mayaNPC, hanaNPC, cowGroup, mysteryCarGroup, stuntCarGroup;
+    let bayPartMeshes = [];
+    let sparkles = [];
+    let animatedObjects120f = []; // Objects with >100-frame (120-frame) multi-part animation loops
+    let animatedCharacters600f = []; // Characters with >500-frame (600-frame) smooth animation loops
+
+    const OBJECT_FRAMES_TOTAL = 120;    // >100 frames per object animation cycle
+    const CHARACTER_FRAMES_TOTAL = 600; // >500 frames per character animation cycle
+
+    /**
+     * Evaluates a smooth >500-frame (600-frame) character animation cycle with
+     * idle breathing, locomotion stride, arm/head/scarf secondary motion, and subtle bounce.
+     */
+    function applyCharacter600FrameRig(rig, timeSec, moveSpeedNorm = 0) {
+      if (!rig || !rig.userData) return;
+      const d = rig.userData;
+      const frame = ((timeSec * 60) % CHARACTER_FRAMES_TOTAL + CHARACTER_FRAMES_TOTAL) % CHARACTER_FRAMES_TOTAL;
+      const phase600 = (frame / CHARACTER_FRAMES_TOTAL) * Math.PI * 2;
+      const fineCycle = phase600 * 12; // 50-frame sub-cycles inside the 600-frame master loop
+
+      const blendMove = Math.min(1, Math.max(0, moveSpeedNorm));
+      const idleBreath = Math.sin(phase600 * 3) * 0.035;
+      const idleSway = Math.sin(phase600 * 2 + 0.6) * 0.04;
+      const walkStride = Math.sin(fineCycle) * 0.65;
+      const walkBob = Math.abs(Math.cos(fineCycle)) * 0.09;
+
+      if (d.leftLeg && d.rightLeg) {
+        d.leftLeg.rotation.x = THREE.MathUtils.lerp(Math.sin(phase600) * 0.05, walkStride, blendMove);
+        d.rightLeg.rotation.x = THREE.MathUtils.lerp(-Math.sin(phase600) * 0.05, -walkStride, blendMove);
+      }
+
+      if (d.leftArm && d.rightArm) {
+        const idleArmSwing = Math.sin(phase600 * 2 + d.phaseOffset) * 0.08;
+        d.leftArm.rotation.x = THREE.MathUtils.lerp(idleArmSwing, -walkStride * 0.75, blendMove);
+        d.rightArm.rotation.x = THREE.MathUtils.lerp(-idleArmSwing, walkStride * 0.75, blendMove);
+        d.leftArm.rotation.z = 0.08 + Math.sin(phase600 * 4 + d.phaseOffset) * 0.04;
+        d.rightArm.rotation.z = -0.08 - Math.cos(phase600 * 4 + d.phaseOffset) * 0.04;
+      }
+
+      if (d.head && d.hair) {
+        const headNod = Math.sin(phase600 * 3 + d.phaseOffset) * 0.05 + Math.cos(phase600 * 7) * 0.025;
+        const headTurn = Math.sin(phase600 * 1.5 + d.phaseOffset) * 0.14;
+        d.head.rotation.x = headNod;
+        d.head.rotation.y = headTurn;
+        d.hair.rotation.x = headNod + Math.sin(phase600 * 5 + d.phaseOffset) * 0.03;
+        d.hair.rotation.y = headTurn;
+      }
+
+      if (d.scarfTail) {
+        d.scarfTail.rotation.x = 0.35 + Math.sin(phase600 * 6 + d.phaseOffset) * 0.22 + blendMove * 0.35;
+        d.scarfTail.rotation.z = Math.cos(phase600 * 4) * 0.15;
+      }
+
+      if (d.torso) {
+        d.torso.scale.set(1 + idleBreath * 0.5, 1 - idleBreath * 0.4, 1 + idleBreath * 0.5);
+        d.torso.rotation.z = idleSway * (1 - blendMove * 0.5);
+      }
+
+      d.bodyBob = walkBob * blendMove + Math.sin(phase600 * 3) * 0.02;
+    }
+
+    /**
+     * Evaluates a >100-frame (120-frame) multi-part object animation loop
+     * (spinning wheels/fans/windmills, bobbing buoys, glowing screens, suspension bounce).
+     */
+    function applyObject120FrameRig(objRig, timeSec) {
+      if (!objRig || !objRig.userData) return;
+      const u = objRig.userData;
+      const frame120 = ((timeSec * 60) % OBJECT_FRAMES_TOTAL + OBJECT_FRAMES_TOTAL) % OBJECT_FRAMES_TOTAL;
+      const t120 = (frame120 / OBJECT_FRAMES_TOTAL) * Math.PI * 2;
+
+      if (u.wheels) {
+        const spinDelta = (u.wheelSpinSpeed || 0) * (1 / 60);
+        u.wheels.forEach(w => { w.rotation.x += spinDelta; });
+      }
+      if (u.rotor) {
+        u.rotor.rotation.z = t120 * (u.rotorTurns || 2);
+      }
+      if (u.bobAmp) {
+        objRig.position.y = (u.baseY || 0) + Math.sin(t120 * (u.bobCycles || 2) + (u.phase || 0)) * u.bobAmp;
+      }
+      if (u.bounceAmp) {
+        objRig.scale.y = 1 + Math.sin(t120 * (u.bounceCycles || 3) + (u.phase || 0)) * u.bounceAmp;
+      }
+      if (u.screenMat) {
+        u.screenMat.emissiveIntensity = 0.45 + Math.abs(Math.sin(t120 * 2)) * 0.45;
+      }
+    }
+
+    const CUSTOMER_ROSTER = [
+      {
+        name: 'Mr. Chen’s "Mochi"',
+        customerName: 'Mr. Chen',
+        carColor: 0x38bdf8,
+        roofColor: 0xfef08a,
+        shirtColor: 0x10b981,
+        payout: 140,
+        greeting: 'Mr. Chen: "Hello Ray! Mochi needs her Battery, Belt, and Tires checked!"'
+      },
+      {
+        name: 'Jade’s "Drift-Hawk"',
+        customerName: 'Jade',
+        carColor: 0xf43f5e,
+        roofColor: 0xffffff,
+        shirtColor: 0xe11d48,
+        payout: 180,
+        greeting: 'Jade: "Yo! Fix my coupe’s parts quick—I’ve got a courier run soon!"'
+      },
+      {
+        name: 'Mrs. Alvarez’s Flower Van',
+        customerName: 'Mrs. Alvarez',
+        carColor: 0xc084fc,
+        roofColor: 0xfef9c3,
+        shirtColor: 0xa855f7,
+        payout: 165,
+        greeting: 'Mrs. Alvarez: "Good day! My flower van needs a little tune-up in Bay 1!"'
+      }
+    ];
+    let customerCursor = 0;
+
+    function createCartoonHuman3D(outfitHex, hairHex, scarfHex, skinHex = 0xfed7aa, phaseOffset = 0) {
+      const g = new THREE.Group();
+      const mat = (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.45, metalness: 0.05 });
+
+      const legGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.65, 12);
+      const leftLeg = new THREE.Mesh(legGeo, mat(0x1e293b));
+      leftLeg.position.set(-0.14, 0.33, 0);
+      leftLeg.castShadow = true;
+      const rightLeg = new THREE.Mesh(legGeo, mat(0x1e293b));
+      rightLeg.position.set(0.14, 0.33, 0);
+      rightLeg.castShadow = true;
+      g.add(leftLeg, rightLeg);
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.72, 16), mat(outfitHex));
+      torso.position.set(0, 0.98, 0);
+      torso.castShadow = true;
+      g.add(torso);
+
+      const armGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.56, 10);
+      const leftArm = new THREE.Mesh(armGeo, mat(skinHex));
+      leftArm.position.set(-0.34, 1.0, 0);
+      leftArm.castShadow = true;
+      const rightArm = new THREE.Mesh(armGeo, mat(skinHex));
+      rightArm.position.set(0.34, 1.0, 0);
+      rightArm.castShadow = true;
+      g.add(leftArm, rightArm);
+
+      let scarfTail = null;
+      if (scarfHex) {
+        const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.06, 10, 20), mat(scarfHex));
+        scarf.rotation.x = Math.PI / 2;
+        scarf.position.set(0, 1.32, 0);
+        g.add(scarf);
+
+        scarfTail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.42), mat(scarfHex));
+        scarfTail.position.set(0, 1.25, -0.26);
+        scarfTail.castShadow = true;
+        g.add(scarfTail);
+      }
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 20, 20), mat(skinHex));
+      head.position.set(0, 1.62, 0);
+      head.castShadow = true;
+      g.add(head);
+
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.29, 20, 20, 0, Math.PI * 2, 0, Math.PI * 0.58), mat(hairHex));
+      hair.position.set(0, 1.65, -0.02);
+      hair.castShadow = true;
+      g.add(hair);
+
+      const eyeGeo = new THREE.SphereGeometry(0.04, 10, 10);
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+      const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+      eyeL.position.set(-0.09, 1.63, 0.25);
+      const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+      eyeR.position.set(0.09, 1.63, 0.25);
+      g.add(eyeL, eyeR);
+
+      g.userData = {
+        leftLeg,
+        rightLeg,
+        leftArm,
+        rightArm,
+        head,
+        hair,
+        torso,
+        scarfTail,
+        phaseOffset,
+        bodyBob: 0,
+        walkPhase: 0
+      };
+      animatedCharacters600f.push(g);
+      return g;
+    }
+
+    function createCartoonCar3D(bodyHex, roofHex) {
+      const car = new THREE.Group();
+      const chassis = new THREE.Mesh(
+        new THREE.BoxGeometry(4.0, 0.72, 1.95),
+        new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.3, metalness: 0.2 })
+      );
+      chassis.position.y = 0.72;
+      chassis.castShadow = true;
+      chassis.receiveShadow = true;
+      car.add(chassis);
+
+      const cabin = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 0.65, 1.7),
+        new THREE.MeshStandardMaterial({ color: roofHex, roughness: 0.25, metalness: 0.15 })
+      );
+      cabin.position.set(0.15, 1.38, 0);
+      cabin.castShadow = true;
+      car.add(cabin);
+
+      const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.32, 18);
+      wheelGeo.rotateX(Math.PI / 2);
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+      const wheels = [];
+      [[-1.3, 0.42, 1.02], [-1.3, 0.42, -1.02], [1.3, 0.42, 1.02], [1.3, 0.42, -1.02]].forEach(([x, y, z]) => {
+        const w = new THREE.Mesh(wheelGeo, wheelMat);
+        w.position.set(x, y, z);
+        w.castShadow = true;
+        car.add(w);
+        wheels.push(w);
+      });
+
+      car.userData = {
+        wheels,
+        wheelSpinSpeed: 0,
+        bounceAmp: 0.025,
+        bounceCycles: 3,
+        phase: Math.random() * Math.PI * 2
+      };
+      animatedObjects120f.push(car);
+      return car;
+    }
+
+    function rebuildWorldPlayerMesh() {
+      if (!scene) return;
+      const oldPos = playerGroup ? playerGroup.position.clone() : new THREE.Vector3(0, 0, 12);
+      const oldRot = playerGroup ? playerGroup.rotation.y : Math.PI;
+      if (playerGroup) {
+        scene.remove(playerGroup);
+        animatedCharacters600f = animatedCharacters600f.filter(c => c !== playerGroup);
+      }
+
+      playerGroup = createCartoonHuman3D(
+        new THREE.Color(RayLook.outfitColor).getHex(),
+        new THREE.Color(RayLook.hairColor).getHex(),
+        new THREE.Color(RayLook.scarfColor).getHex(),
+        new THREE.Color(RayLook.skinColor).getHex(),
+        0.0
+      );
+      playerGroup.position.copy(oldPos);
+      playerGroup.rotation.y = oldRot;
+      scene.add(playerGroup);
+    }
+
+    function createColorfulTree3D(x, z, crownHex, trunkHex = 0x92400e) {
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.65, 4.2, 10),
+        new THREE.MeshStandardMaterial({ color: trunkHex, roughness: 0.8 })
+      );
+      trunk.position.y = 2.1;
+      trunk.castShadow = true;
+      tree.add(trunk);
+
+      const crown = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(3.2, 1),
+        new THREE.MeshStandardMaterial({ color: crownHex, roughness: 0.65 })
+      );
+      crown.position.y = 5.4;
+      crown.castShadow = true;
+      tree.add(crown);
+
+      tree.position.set(x, 0, z);
+      tree.userData = {
+        baseY: 0,
+        bobAmp: 0.06,
+        bobCycles: 2,
+        bounceAmp: 0.015,
+        bounceCycles: 2,
+        phase: (x + z) * 0.05
+      };
+      animatedObjects120f.push(tree);
+      return tree;
+    }
+
+    function createSeaBuoy3D(x, z, colorHex, phase = 0) {
+      const buoy = new THREE.Group();
+      const floatBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.4, 1.7, 0.8, 16),
+        new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.35 })
+      );
+      floatBase.position.y = 0.4;
+      floatBase.castShadow = true;
+      const topBeacon = new THREE.Mesh(
+        new THREE.SphereGeometry(0.65, 14, 14),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.4 })
+      );
+      topBeacon.position.y = 1.6;
+      buoy.add(floatBase, topBeacon);
+      buoy.position.set(x, 0.2, z);
+      buoy.userData = {
+        baseY: 0.2,
+        bobAmp: 0.42,
+        bobCycles: 2,
+        phase
+      };
+      animatedObjects120f.push(buoy);
+      return buoy;
+    }
+
+    function createWindmill3D(x, z, bladeHex) {
+      const wm = new THREE.Group();
+      const tower = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.2, 3.4, 14, 14),
+        new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.5 })
+      );
+      tower.position.y = 7;
+      tower.castShadow = true;
+      wm.add(tower);
+
+      const cap = new THREE.Mesh(
+        new THREE.ConeGeometry(2.6, 3.2, 14),
+        new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.4 })
+      );
+      cap.position.y = 15.5;
+      cap.castShadow = true;
+      wm.add(cap);
+
+      const rotor = new THREE.Group();
+      rotor.position.set(0, 12.2, 2.5);
+      const bladeGeo = new THREE.BoxGeometry(0.8, 7.5, 0.25);
+      const bladeMat = new THREE.MeshStandardMaterial({ color: bladeHex, roughness: 0.4 });
+      const b1 = new THREE.Mesh(bladeGeo, bladeMat);
+      const b2 = new THREE.Mesh(bladeGeo, bladeMat);
+      b2.rotation.z = Math.PI / 2;
+      rotor.add(b1, b2);
+      wm.add(rotor);
+
+      wm.position.set(x, 0, z);
+      wm.userData = { rotor, rotorTurns: 2 };
+      animatedObjects120f.push(wm);
+      return wm;
+    }
+
+    function build1000mSeaWorld() {
+      // 1. 1000m x 1000m Outer Sea (-500m to +500m) + Colorful Island Landmass (-410m to +410m)
+      seaMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(1000, 1000, 32, 32),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.22, metalness: 0.15 })
+      );
+      seaMesh.rotation.x = -Math.PI / 2;
+      seaMesh.position.y = -0.15;
+      seaMesh.receiveShadow = true;
+      scene.add(seaMesh);
+
+      // Sandy Coastal Rim around the colorful 820m x 820m island so the sea is visible on all 4 sides
+      const sandIsland = new THREE.Mesh(
+        new THREE.BoxGeometry(836, 0.22, 836),
+        new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.85 })
+      );
+      sandIsland.position.set(0, 0.05, 0);
+      sandIsland.receiveShadow = true;
+      scene.add(sandIsland);
+
+      const ground = new THREE.Mesh(
+        new THREE.BoxGeometry(800, 0.28, 800),
+        new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.85 })
+      );
+      ground.position.set(0, 0.1, 0);
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Colorful District Patches across the 1000m x 1000m map
+      const districtSpecs = [
+        { x: -160, z: -160, w: 220, d: 220, color: 0xfef08a }, // Pastel Sunny North-West
+        { x: 160, z: -160, w: 220, d: 220, color: 0xfbcfe8 },  // Candy Pink North-East
+        { x: -160, z: 160, w: 220, d: 220, color: 0xcffafe },  // Mint Sky South-West
+        { x: 160, z: 160, w: 220, d: 220, color: 0xe9d5ff }    // Lavender Bloom South-East
+      ];
+      districtSpecs.forEach(ds => {
+        const patch = new THREE.Mesh(
+          new THREE.BoxGeometry(ds.w, 0.08, ds.d),
+          new THREE.MeshStandardMaterial({ color: ds.color, roughness: 0.85 })
+        );
+        patch.position.set(ds.x, 0.25, ds.z);
+        patch.receiveShadow = true;
+        scene.add(patch);
+      });
+
+      // Colorful Boulevard Roads connecting the 1000m map
+      const roadMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 });
+      const roadZ = new THREE.Mesh(new THREE.BoxGeometry(24, 0.12, 810), roadMat);
+      roadZ.position.set(0, 0.27, 0);
+      roadZ.receiveShadow = true;
+      const roadX = new THREE.Mesh(new THREE.BoxGeometry(810, 0.12, 24), roadMat);
+      roadX.position.set(0, 0.27, 14);
+      roadX.receiveShadow = true;
+      scene.add(roadZ, roadX);
+
+      // Sea Buoys floating along the outer sea edges (-465m to +465m)
+      const buoyColors = [0xf43f5e, 0xf59e0b, 0x38bdf8, 0x10b981, 0xc084fc];
+      for (let i = -450; i <= 450; i += 150) {
+        const idx = Math.abs(i / 150) % buoyColors.length;
+        scene.add(createSeaBuoy3D(i, -468, buoyColors[idx], i * 0.01));
+        scene.add(createSeaBuoy3D(i, 468, buoyColors[(idx + 1) % buoyColors.length], i * 0.02));
+        scene.add(createSeaBuoy3D(-468, i, buoyColors[(idx + 2) % buoyColors.length], i * 0.03));
+        scene.add(createSeaBuoy3D(468, i, buoyColors[(idx + 3) % buoyColors.length], i * 0.04));
+      }
+
+      // Colorful Windmills & Candy Trees scattered across the 1000m world
+      scene.add(createWindmill3D(-120, -90, 0x38bdf8));
+      scene.add(createWindmill3D(125, 110, 0xf43f5e));
+
+      const treePalette = [0x4ade80, 0xfbbf24, 0xf472b6, 0x38bdf8, 0xa78bfa];
+      for (let gx = -320; gx <= 320; gx += 160) {
+        for (let gz = -320; gz <= 320; gz += 160) {
+          if (Math.abs(gx) < 40 && Math.abs(gz) < 40) continue;
+          const c = treePalette[(Math.abs(gx + gz) / 160) % treePalette.length];
+          scene.add(createColorfulTree3D(gx + 22, gz - 18, c));
+        }
+      }
+
+      // 2. CENTRAL COLORFUL SERVICE STATION GARAGE (around 0, -5)
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(18, 5.2, 0.6), wallMat);
+      backWall.position.set(0, 2.8, -11);
+      backWall.castShadow = true;
+      backWall.receiveShadow = true;
+
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.6, 5.2, 13), wallMat);
+      leftWall.position.set(-9, 2.8, -4.5);
+      leftWall.castShadow = true;
+
+      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.6, 5.2, 13), wallMat);
+      rightWall.position.set(9, 2.8, -4.5);
+      rightWall.castShadow = true;
+
+      const roof = new THREE.Mesh(
+        new THREE.BoxGeometry(19.4, 0.55, 14.4),
+        new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.35 })
+      );
+      roof.position.set(0, 5.5, -4.5);
+      roof.castShadow = true;
+      scene.add(backWall, leftWall, rightWall, roof);
+
+      // Hydraulic Bay Platform inside Station
+      const liftPad = new THREE.Mesh(
+        new THREE.BoxGeometry(6.2, 0.2, 3.6),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4 })
+      );
+      liftPad.position.set(0, 0.35, -4);
+      liftPad.receiveShadow = true;
+      scene.add(liftPad);
+
+      // GLOWING LAPTOP WORKSTATION DESK INSIDE STATION (at X: -5.4, Z: -7.5)
+      const desk = new THREE.Mesh(
+        new THREE.BoxGeometry(2.5, 1.0, 1.3),
+        new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35 })
+      );
+      desk.position.set(-5.4, 0.75, -7.5);
+      desk.castShadow = true;
+      scene.add(desk);
+
+      const laptopBase = new THREE.Mesh(
+        new THREE.BoxGeometry(0.8, 0.07, 0.55),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b })
+      );
+      laptopBase.position.set(-5.4, 1.28, -7.5);
+      const laptopScreenMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x0ea5e9,
+        emissiveIntensity: 0.7
+      });
+      const laptopScreen = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.55, 0.05), laptopScreenMat);
+      laptopScreen.position.set(-5.4, 1.56, -7.75);
+      laptopScreen.rotation.x = -0.2;
+      const laptopRig = new THREE.Group();
+      laptopRig.add(laptopBase, laptopScreen);
+      laptopRig.userData = { screenMat: laptopScreenMat, bounceCycles: 2, phase: 0 };
+      animatedObjects120f.push(laptopRig);
+      scene.add(laptopRig);
+
+      // Maya Apprentice standing near Laptop Desk (600-frame rig)
+      mayaNPC = createCartoonHuman3D(0xf59e0b, 0xf43f5e, 0x38bdf8, 0xfed7aa, 1.1);
+      mayaNPC.position.set(-3.7, 0.25, -8.2);
+      mayaNPC.rotation.y = 0.4;
+      scene.add(mayaNPC);
+
+      // 3. SOUTH-EAST SUNSET COVE BEACH & SEA (+340m, +340m)
+      const sand = new THREE.Mesh(
+        new THREE.BoxGeometry(110, 0.16, 110),
+        new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.85 })
+      );
+      sand.position.set(335, 0.26, 335);
+      sand.receiveShadow = true;
+      scene.add(sand);
+
+      beachWaterMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(90, 0.22, 90),
+        new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.2, metalness: 0.1 })
+      );
+      beachWaterMesh.position.set(375, 0.18, 375);
+      scene.add(beachWaterMesh);
+
+      const umbrellaPole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3.6, 10), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+      umbrellaPole.position.set(338, 2.0, 338);
+      const umbrellaTop = new THREE.Mesh(new THREE.ConeGeometry(3.2, 1.2, 18), new THREE.MeshStandardMaterial({ color: 0xf43f5e }));
+      umbrellaTop.position.set(338, 3.8, 338);
+      umbrellaTop.castShadow = true;
+      scene.add(umbrellaPole, umbrellaTop);
+
+      hanaNPC = createCartoonHuman3D(0xec4899, 0x8b5cf6, 0xfef08a, 0xfed7aa, 2.3);
+      hanaNPC.position.set(340, 0.34, 340);
+      hanaNPC.rotation.y = -0.8;
+      scene.add(hanaNPC);
+
+      // 4. NORTH-WEST PIER 4 CARGO YARD (-340m, -340m) — Steal Mystery Car Mission
+      const container1 = new THREE.Mesh(new THREE.BoxGeometry(12, 4.5, 4.5), new THREE.MeshStandardMaterial({ color: 0x2563eb }));
+      container1.position.set(-348, 2.5, -334);
+      container1.castShadow = true;
+      const container2 = new THREE.Mesh(new THREE.BoxGeometry(12, 4.5, 4.5), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
+      container2.position.set(-332, 2.5, -348);
+      container2.castShadow = true;
+      scene.add(container1, container2);
+
+      mysteryCarGroup = createCartoonCar3D(0x84cc16, 0xfacc15);
+      mysteryCarGroup.position.set(-340, 0.28, -340);
+      mysteryCarGroup.rotation.y = 0.6;
+      scene.add(mysteryCarGroup);
+
+      // 5. NORTH-EAST STUNT DEMOLITION LOT (+340m, -340m) — Destroy Junker Promo Mission
+      const stuntPad = new THREE.Mesh(
+        new THREE.BoxGeometry(44, 0.16, 44),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.7 })
+      );
+      stuntPad.position.set(340, 0.28, -340);
+      stuntPad.receiveShadow = true;
+      scene.add(stuntPad);
+
+      stuntCarGroup = createCartoonCar3D(0x94a3b8, 0x64748b);
+      stuntCarGroup.position.set(340, 0.28, -340);
+      stuntCarGroup.rotation.y = -0.5;
+      scene.add(stuntCarGroup);
+
+      // 6. SOUTH-WEST UNCLE MANGO'S FARM YARD (-340m, +340m) — Night Cow Mission
+      const farmSoil = new THREE.Mesh(
+        new THREE.BoxGeometry(48, 0.16, 48),
+        new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.9 })
+      );
+      farmSoil.position.set(-340, 0.28, 340);
+      farmSoil.receiveShadow = true;
+      scene.add(farmSoil);
+
+      // Build Moo-Moo the Spotted Cartoon Cow with >100f / >500f animation data
+      cowGroup = new THREE.Group();
+      const cowBody = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.0, 0.95), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+      cowBody.position.y = 0.88;
+      cowBody.castShadow = true;
+      const cowSpot = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.58, 0.99), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      cowSpot.position.set(0.1, 0.94, 0);
+      const cowHead = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.58, 0.58), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+      cowHead.position.set(1.05, 1.18, 0);
+      cowGroup.add(cowBody, cowSpot, cowHead);
+      cowGroup.position.set(-340, 0.36, 340);
+      cowGroup.userData = {
+        baseY: 0.36,
+        bobAmp: 0.05,
+        bobCycles: 3,
+        bounceAmp: 0.03,
+        bounceCycles: 2,
+        phase: 0.4
+      };
+      animatedObjects120f.push(cowGroup);
+      scene.add(cowGroup);
+
+      // Glowing Waypoint Beacon Pillar
+      waypointBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.9, 0.9, 14, 18, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
+      );
+      waypointBeam.position.set(0, 7.0, -4);
+      scene.add(waypointBeam);
+    }
+
+    function spawnCustomerCarInBay() {
+      if (!scene) return;
+      if (bayCarGroup) {
+        scene.remove(bayCarGroup);
+        animatedObjects120f = animatedObjects120f.filter(o => o !== bayCarGroup);
+      }
+      if (bayCustomerGroup) {
+        scene.remove(bayCustomerGroup);
+        animatedCharacters600f = animatedCharacters600f.filter(c => c !== bayCustomerGroup);
+      }
+      bayPartMeshes = [];
+
+      const tpl = CUSTOMER_ROSTER[customerCursor % CUSTOMER_ROSTER.length];
+      customerCursor++;
+
+      Game.customerCar = {
+        name: tpl.name,
+        customerName: tpl.customerName,
+        payout: tpl.payout,
+        completed: false,
+        parts: [
+          { id: 'battery', label: 'Engine Battery', tool: 'Jumper', cost: 20, fixed: false, offset: [-1.4, 1.05, 0.7] },
+          { id: 'belt', label: 'Serpentine Belt', tool: 'Wrench', cost: 25, fixed: false, offset: [-0.4, 1.05, -0.7] },
+          { id: 'tire1', label: 'Front Tire', tool: 'TirePump', cost: 15, fixed: false, offset: [-1.3, 0.55, 1.15] },
+          { id: 'tire2', label: 'Rear Tire', tool: 'TirePump', cost: 15, fixed: false, offset: [1.3, 0.55, 1.15] }
+        ]
+      };
+
+      bayCarGroup = createCartoonCar3D(tpl.carColor, tpl.roofColor);
+      // Car starts outside driveway and pulls into Bay 1 (0, 0.45, -4)
+      bayCarGroup.position.set(0, 0.45, 18);
+      bayCarGroup.userData.targetZ = -4;
+      bayCarGroup.userData.wheelSpinSpeed = -8;
+      scene.add(bayCarGroup);
+
+      // Glowing 3D Part Orbs attached to the car
+      Game.customerCar.parts.forEach(part => {
+        const orb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.28, 16, 16),
+          new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0xf43f5e, emissiveIntensity: 0.55 })
+        );
+        orb.position.set(part.offset[0], part.offset[1], part.offset[2]);
+        bayCarGroup.add(orb);
+        bayPartMeshes.push({ part, mesh: orb });
+      });
+
+      // Walk-in Customer NPC (600-frame rig)
+      bayCustomerGroup = createCartoonHuman3D(tpl.shirtColor, 0x1e293b, 0xfef08a, 0xfed7aa, 3.1);
+      bayCustomerGroup.position.set(5.2, 0.25, 15);
+      bayCustomerGroup.userData.targetPos = new THREE.Vector3(3.8, 0.25, -2.5);
+      scene.add(bayCustomerGroup);
+
+      updateHUD();
+      showToast(tpl.customerName, '🚗', tpl.greeting);
+    }
+
+    function spawnSparkleBurst(x, y, z, count = 16) {
+      if (!scene) return;
+      const geo = new THREE.OctahedronGeometry(0.14, 0);
+      const colors = [0xfef08a, 0x38bdf8, 0xf472b6, 0x34d399];
+      for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colors[i % colors.length] }));
+        mesh.position.set(x, y, z);
+        const vel = new THREE.Vector3((Math.random() - 0.5) * 4, 1.8 + Math.random() * 3.5, (Math.random() - 0.5) * 4);
+        scene.add(mesh);
+        sparkles.push({ mesh, vel, life: 1.0 });
+      }
+    }
+
+    function applyRendererShadows() {
+      if (!renderer || !sunLight) return;
+      if (Settings.shadows === 'high') {
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.set(2048, 2048);
+      } else {
+        renderer.shadowMap.enabled = false;
+        sunLight.castShadow = false;
+      }
+    }
+
+    function applyWorldLighting() {
+      if (!scene || !sunLight || !hemiLight) return;
+      if (Settings.lighting === 'night') {
+        scene.background = new THREE.Color(0x1e1b4b);
+        scene.fog = new THREE.FogExp2(0x1e1b4b, 0.011);
+        sunLight.color.setHex(0xc7d2fe);
+        sunLight.intensity = 0.85;
+        hemiLight.color.setHex(0x818cf8);
+        hemiLight.groundColor.setHex(0x1e293b);
+        hemiLight.intensity = 0.65;
+      } else if (Settings.lighting === 'sunset') {
+        scene.background = new THREE.Color(0xfdba74);
+        scene.fog = new THREE.FogExp2(0xfdba74, 0.009);
+        sunLight.color.setHex(0xff9e64);
+        sunLight.intensity = 1.25;
+        hemiLight.color.setHex(0xfb7185);
+        hemiLight.groundColor.setHex(0xfef08a);
+        hemiLight.intensity = 0.85;
+      } else {
+        scene.background = new THREE.Color(0xbae6fd);
+        scene.fog = new THREE.FogExp2(0xdbf4ff, 0.0075);
+        sunLight.color.setHex(0xfffbeb);
+        sunLight.intensity = 1.35;
+        hemiLight.color.setHex(0xffffff);
+        hemiLight.groundColor.setHex(0xfef08a);
+        hemiLight.intensity = 0.92;
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 6. WALKING CONTROLS: PC KEYBOARD + VIRTUAL TOUCH/MOUSE JOYSTICK
+     * =========================================================================
+     */
+    const keysDown = {};
+    const joyInput = { x: 0, z: 0, active: false };
+    let cameraYaw = 0;
+    let playerVelY = 0;
+    let isGrounded = true;
+
+    window.addEventListener('keydown', (e) => {
+      keysDown[e.code] = true;
+      if (!Game.isPlaying) return;
+      if (e.code === 'Space') playerJump();
+      if (e.code === 'KeyE' || e.code === 'KeyF') triggerInteraction();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keysDown[e.code] = false;
+    });
+
+    function playerJump() {
+      if (!isGrounded) return;
+      playerVelY = 7.2;
+      isGrounded = false;
+      SoundFX.jump();
+    }
+
+    function rotateCameraBy(deltaRad) {
+      cameraYaw += deltaRad;
+    }
+
+    // Virtual Joystick Pointer Handling (Works with both Touch & Mouse Drag)
+    const joyZone = document.getElementById('joystick-zone');
+    const joyKnob = document.getElementById('joystick-knob');
+    const maxRadius = 38;
+
+    function updateJoystickFromEvent(clientX, clientY) {
+      const rect = joyZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxRadius) {
+        dx = (dx / dist) * maxRadius;
+        dy = (dy / dist) * maxRadius;
+      }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyInput.x = dx / maxRadius;
+      joyInput.z = dy / maxRadius;
+    }
+
+    joyZone.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      joyInput.active = true;
+      joyZone.setPointerCapture(e.pointerId);
+      updateJoystickFromEvent(e.clientX, e.clientY);
+    });
+
+    joyZone.addEventListener('pointermove', (e) => {
+      if (!joyInput.active) return;
+      updateJoystickFromEvent(e.clientX, e.clientY);
+    });
+
+    function resetJoystick() {
+      joyInput.active = false;
+      joyInput.x = 0;
+      joyInput.z = 0;
+      joyKnob.style.transform = 'translate(0px, 0px)';
+    }
+    joyZone.addEventListener('pointerup', resetJoystick);
+    joyZone.addEventListener('pointercancel', resetJoystick);
+
+    // Drag anywhere on the 3D canvas (outside joystick) to orbit camera smoothly
+    let orbitingWorld = false;
+    let lastOrbitX = 0;
+    worldCanvas.addEventListener('pointerdown', (e) => {
+      if (!Game.isPlaying) return;
+      orbitingWorld = true;
+      lastOrbitX = e.clientX;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!orbitingWorld || !Game.isPlaying) return;
+      cameraYaw -= (e.clientX - lastOrbitX) * 0.007;
+      lastOrbitX = e.clientX;
+    });
+    window.addEventListener('pointerup', () => {
+      orbitingWorld = false;
+    });
+
+    /**
+     * =========================================================================
+     * 7. PROXIMITY INTERACTION SYSTEM (LAPTOP, CAR PARTS, BEACH, STEAL, COW)
+     * =========================================================================
+     */
+    let currentInteractTarget = null;
+
+    function checkNearbyInteractables() {
+      if (!playerGroup || !Game.isPlaying) return;
+      const px = playerGroup.position.x;
+      const pz = playerGroup.position.z;
+
+      const banner = document.getElementById('interact-banner');
+      const iconEl = document.getElementById('interact-icon');
+      const labelEl = document.getElementById('interact-label');
+
+      // 1. Check Station Laptop Desk (-5.4, -7.5)
+      if (Math.hypot(px - (-5.4), pz - (-7.5)) < 3.2) {
+        currentInteractTarget = { type: 'laptop' };
+        iconEl.textContent = '💻';
+        labelEl.textContent = 'Press [E] or Tap to Use Station Laptop OS';
+        banner.classList.remove('hidden');
+        return;
+      }
+
+      // 2. Check Customer Car Damaged Parts in Bay 1
+      if (Game.customerCar && !Game.customerCar.completed && bayCarGroup) {
+        let closestPart = null;
+        let closestDist = 3.2;
+        bayPartMeshes.forEach(({ part, mesh }) => {
+          if (part.fixed) return;
+          const worldPos = new THREE.Vector3();
+          mesh.getWorldPosition(worldPos);
+          const d = Math.hypot(px - worldPos.x, pz - worldPos.z);
+          if (d < closestDist) {
+            closestDist = d;
+            closestPart = { part, mesh };
+          }
+        });
+        if (closestPart) {
+          currentInteractTarget = { type: 'car_part', ...closestPart };
+          iconEl.textContent = '🔧';
+          labelEl.textContent = `Repair ${closestPart.part.label} (Needs: ${closestPart.part.tool} • $${closestPart.part.cost})`;
+          banner.classList.remove('hidden');
+          return;
+        }
+      }
+
+      // 3. Check Sunset Cove Beach Picnic with Hana (340, 340)
+      if (Math.hypot(px - 340, pz - 340) < 8.5) {
+        currentInteractTarget = { type: 'beach_hana' };
+        iconEl.textContent = '🏖️';
+        labelEl.textContent = 'Enjoy Seaside Picnic with Hana (+50 Energy, -60 Hunger)';
+        banner.classList.remove('hidden');
+        return;
+      }
+
+      // 4. Check Pier 4 Mystery Car Steal (-340, -340)
+      if (!Game.stealDone && Math.hypot(px - (-340), pz - (-340)) < 8.5) {
+        currentInteractTarget = { type: 'steal_car' };
+        iconEl.textContent = '🕵️';
+        labelEl.textContent = 'Sneak-Steal Unlocked Prototype Car (+$300)';
+        banner.classList.remove('hidden');
+        return;
+      }
+
+      // 5. Check Stunt Lot Junker Smash (340, -340)
+      if (Math.hypot(px - 340, pz - (-340)) < 8.5) {
+        currentInteractTarget = { type: 'stunt_smash' };
+        iconEl.textContent = '💥';
+        labelEl.textContent = `Whack Junker Car with Mallet (${Game.stuntHits}/3 Hits)`;
+        banner.classList.remove('hidden');
+        return;
+      }
+
+      // 6. Check Uncle Mango's Farm Cow (-340, 340)
+      if (!Game.cowFollowing && !Game.cowDelivered && Math.hypot(px - (-340), pz - 340) < 8.5) {
+        currentInteractTarget = { type: 'cow_grab' };
+        iconEl.textContent = '🐄';
+        labelEl.textContent = 'Offer Carrot & Lead Moo-Moo Cow Back to Station!';
+        banner.classList.remove('hidden');
+        return;
+      }
+
+      // 7. Deliver Moo-Moo Cow near Station Yard (6, 8)
+      if (Game.cowFollowing && Math.hypot(px - 6, pz - 8) < 5.5) {
+        currentInteractTarget = { type: 'cow_deliver' };
+        iconEl.textContent = '🎉';
+        labelEl.textContent = 'Complete Cow Prank Mission (+$150)!';
+        banner.classList.remove('hidden');
+        return;
+      }
+
+      currentInteractTarget = null;
+      banner.classList.add('hidden');
+    }
+
+    function triggerInteraction() {
+      if (!currentInteractTarget) return;
+      const t = currentInteractTarget;
+
+      if (t.type === 'laptop') {
+        openLaptopOS('missions');
+      } else if (t.type === 'car_part') {
+        const part = t.part;
+        if (Game.equippedTool !== part.tool) {
+          SoundFX.wrong();
+          showToast('Maya', '💦', `Wrong tool! Open the Laptop or switch to ${part.tool} to fix ${part.label}!`);
+          return;
+        }
+        if (Game.cash < part.cost) {
+          SoundFX.wrong();
+          showToast('Maya', '💸', `Need $${part.cost} for replacement ${part.label}!`);
+          return;
+        }
+        Game.cash -= part.cost;
+        Game.energy = Math.max(0, Game.energy - 3);
+        Game.hunger = Math.min(100, Game.hunger + 3);
+        part.fixed = true;
+        t.mesh.material.color.setHex(0x10b981);
+        t.mesh.material.emissive.setHex(0x10b981);
+        t.mesh.scale.setScalar(0.7);
+        SoundFX.repair();
+        const wp = new THREE.Vector3();
+        t.mesh.getWorldPosition(wp);
+        spawnSparkleBurst(wp.x, wp.y, wp.z, 20);
+        showToast('Maya', '✨', `SHING! Repaired ${part.label}!`);
+        checkCustomerCarCompleted();
+        updateHUD();
+      } else if (t.type === 'beach_hana') {
+        SoundFX.chime();
+        Game.energy = Math.min(100, Game.energy + 50);
+        Game.hunger = Math.max(0, Game.hunger - 60);
+        spawnSparkleBurst(340, 2.0, 340, 24);
+        updateHUD();
+        showToast('Hana', '🌺', 'Seaside picnic with Ray by the sea! Energy +50%, Hunger -60%!');
+      } else if (t.type === 'steal_car') {
+        Game.stealDone = true;
+        Game.cash += 300;
+        if (mysteryCarGroup) mysteryCarGroup.visible = false;
+        SoundFX.chime();
+        spawnSparkleBurst(-340, 2.0, -340, 26);
+        updateHUD();
+        showToast('Jade', '🏎️', 'Sneak heist complete! Prototype car sent to garage for +$300!');
+      } else if (t.type === 'stunt_smash') {
+        if (Game.equippedTool !== 'Mallet') {
+          SoundFX.wrong();
+          showToast('Maya', '🔨', 'Equip the Cartoon Mallet on the Station Laptop first!');
+          return;
+        }
+        Game.stuntHits += 1;
+        SoundFX.bonk();
+        spawnSparkleBurst(340, 1.8, -340, 22);
+        if (Game.stuntHits >= 3) {
+          Game.stuntHits = 0;
+          Game.cash += 120;
+          spawnCustomerCarInBay();
+          SoundFX.chime();
+          showToast('Maya', '💥', '10/10 DRAMA! Promo stunt brought a new customer to Bay 1 (+$120)!');
+        } else {
+          showToast('Ray', '🔨', `BONK! Hit ${Game.stuntHits}/3 on the stunt clunker!`);
+        }
+        updateHUD();
+      } else if (t.type === 'cow_grab') {
+        Game.cowFollowing = true;
+        SoundFX.moo();
+        setMissionWaypoint('cow_deliver', '🐄 Lead Moo-Moo Cow to Station Yard!', 6, 8);
+        showToast('Ray', '🥕', 'Moo-Moo loves the carrot! Walk back to the Station Yard!');
+      } else if (t.type === 'cow_deliver') {
+        Game.cowFollowing = false;
+        Game.cowDelivered = true;
+        Game.cash += 150;
+        SoundFX.chime();
+        spawnSparkleBurst(6, 1.8, 8, 26);
+        setMissionWaypoint('repair_bay', '🔧 Bay 1: Repair Customer Vehicle', 0, -4);
+        updateHUD();
+        showToast('Uncle Mango', '😂', 'Hahaha! Best prank in town! Uncle Mango paid +$150!');
+      }
+    }
+
+    function checkCustomerCarCompleted() {
+      if (!Game.customerCar || Game.customerCar.completed) return;
+      if (Game.customerCar.parts.every(p => p.fixed)) {
+        Game.customerCar.completed = true;
+        const tip = Game.hired.luna ? 40 : 0;
+        const total = Game.customerCar.payout + tip;
+        Game.cash += total;
+        SoundFX.chime();
+        spawnSparkleBurst(0, 2.0, -4, 34);
+        showToast(Game.customerCar.customerName, '🎉', `Car 100% repaired! Earned +$${total}! Next customer arriving soon!`);
+        setTimeout(() => {
+          spawnCustomerCarInBay();
+        }, 3200);
+      }
+    }
+
+    // Pip Auto-Repair Helper Interval
+    setInterval(() => {
+      if (!Game.isPlaying || !Game.hired.pip || !Game.customerCar || Game.customerCar.completed) return;
+      const nextPart = Game.customerCar.parts.find(p => !p.fixed);
+      if (nextPart && Game.cash >= nextPart.cost) {
+        Game.cash -= nextPart.cost;
+        nextPart.fixed = true;
+        const entry = bayPartMeshes.find(m => m.part.id === nextPart.id);
+        if (entry) {
+          entry.mesh.material.color.setHex(0x10b981);
+          entry.mesh.material.emissive.setHex(0x10b981);
+          entry.mesh.scale.setScalar(0.7);
+          const wp = new THREE.Vector3();
+          entry.mesh.getWorldPosition(wp);
+          spawnSparkleBurst(wp.x, wp.y, wp.z, 14);
+        }
+        SoundFX.repair();
+        checkCustomerCarCompleted();
+        updateHUD();
+      }
+    }, 3500);
+
+    /**
+     * =========================================================================
+     * 8. 1000m x 1000m SEA & ISLAND RADAR MINI-MAP RENDERER
+     * =========================================================================
+     */
+    const miniCanvas = document.getElementById('minimap-canvas');
+    const miniCtx = miniCanvas.getContext('2d');
+
+    function drawMiniMap() {
+      const w = miniCanvas.width;
+      const h = miniCanvas.height;
+      miniCtx.clearRect(0, 0, w, h);
+
+      // Map -500m..+500m onto 0..w pixels
+      const toMapX = (wx) => ((wx + 500) / 1000) * w;
+      const toMapY = (wz) => ((wz + 500) / 1000) * h;
+
+      // Outer Sea across entire 1000m x 1000m radar
+      miniCtx.fillStyle = '#38bdf8';
+      miniCtx.fillRect(0, 0, w, h);
+
+      // Sandy Coast & Island Landmass (-410m..+410m)
+      miniCtx.fillStyle = '#fde68a';
+      miniCtx.fillRect(toMapX(-418), toMapY(-418), (836 / 1000) * w, (836 / 1000) * h);
+      miniCtx.fillStyle = '#bbf7d0';
+      miniCtx.fillRect(toMapX(-400), toMapY(-400), (800 / 1000) * w, (800 / 1000) * h);
+
+      // Station Center
+      miniCtx.fillStyle = '#94a3b8';
+      miniCtx.fillRect(toMapX(-14), toMapY(-14), 10, 10);
+
+      // Landmarks dots
+      const markers = [
+        { x: -5.4, z: -7.5, color: '#0284c7' },   // Laptop
+        { x: 0, z: -4, color: '#f59e0b' },        // Bay 1
+        { x: 340, z: 340, color: '#ec4899' },     // Beach Hana
+        { x: -340, z: -340, color: '#84cc16' },   // Pier 4 Steal
+        { x: 340, z: -340, color: '#f43f5e' },    // Stunt Lot
+        { x: -340, z: 340, color: '#6366f1' }     // Cow Farm
+      ];
+      markers.forEach(m => {
+        miniCtx.fillStyle = m.color;
+        miniCtx.beginPath();
+        miniCtx.arc(toMapX(m.x), toMapY(m.z), 3.5, 0, Math.PI * 2);
+        miniCtx.fill();
+      });
+
+      // Active Waypoint Ring
+      miniCtx.strokeStyle = '#eab308';
+      miniCtx.lineWidth = 2;
+      miniCtx.beginPath();
+      miniCtx.arc(toMapX(Game.activeMission.wx), toMapY(Game.activeMission.wz), 6.5, 0, Math.PI * 2);
+      miniCtx.stroke();
+
+      // Player Dot
+      if (playerGroup) {
+        miniCtx.fillStyle = '#ef4444';
+        miniCtx.beginPath();
+        miniCtx.arc(toMapX(playerGroup.position.x), toMapY(playerGroup.position.z), 4.2, 0, Math.PI * 2);
+        miniCtx.fill();
+        miniCtx.strokeStyle = '#ffffff';
+        miniCtx.lineWidth = 1.5;
+        miniCtx.stroke();
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 9. MAIN 3D SCENE INITIALIZATION & ANIMATION LOOP
+     * =========================================================================
+     */
+    function initWorld3D() {
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1400);
+
+      renderer = new THREE.WebGLRenderer({ canvas: worldCanvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+      hemiLight = new THREE.HemisphereLight(0xffffff, 0xfef08a, 0.92);
+      scene.add(hemiLight);
+
+      sunLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+      sunLight.position.set(120, 180, 110);
+      sunLight.shadow.camera.near = 5;
+      sunLight.shadow.camera.far = 650;
+      const d = 140;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      scene.add(sunLight);
+
+      applyRendererShadows();
+      applyWorldLighting();
+      build1000mSeaWorld();
+      rebuildWorldPlayerMesh();
+      spawnCustomerCarInBay();
+    }
+
+    window.addEventListener('resize', () => {
+      if (!renderer || !camera) return;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let lastTime = performance.now();
+    function animateWorld() {
+      requestAnimationFrame(animateWorld);
+      if (!renderer || !scene || !camera) return;
+
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const timeSec = now * 0.001;
+      const t = now * 0.002;
+
+      // Animate outer sea & beach water gentle waves
+      if (seaMesh) {
+        seaMesh.position.y = -0.15 + Math.sin(t * 1.4) * 0.06;
+      }
+      if (beachWaterMesh) {
+        beachWaterMesh.position.y = 0.18 + Math.sin(t * 1.8 + 1.0) * 0.04;
+      }
+
+      // Run >100-frame (120-frame) multi-part object animation loops
+      animatedObjects120f.forEach(obj => applyObject120FrameRig(obj, timeSec));
+
+      // Animate waypoint beam rotation
+      if (waypointBeam) {
+        waypointBeam.rotation.y += dt * 1.4;
+      }
+
+      // Animate incoming customer car & customer walking into Bay 1
+      if (bayCarGroup && bayCarGroup.position.z > bayCarGroup.userData.targetZ) {
+        bayCarGroup.position.z = Math.max(bayCarGroup.userData.targetZ, bayCarGroup.position.z - dt * 6.5);
+        bayCarGroup.userData.wheelSpinSpeed = -12;
+      } else if (bayCarGroup) {
+        bayCarGroup.userData.wheelSpinSpeed = 0;
+      }
+
+      let customerMoveNorm = 0;
+      if (bayCustomerGroup && bayCustomerGroup.userData.targetPos) {
+        const diff = new THREE.Vector3().subVectors(bayCustomerGroup.userData.targetPos, bayCustomerGroup.position);
+        if (diff.length() > 0.12) {
+          diff.normalize();
+          bayCustomerGroup.position.addScaledVector(diff, dt * 2.6);
+          bayCustomerGroup.lookAt(bayCustomerGroup.userData.targetPos.x, 0.25, bayCustomerGroup.userData.targetPos.z);
+          customerMoveNorm = 1;
+        } else {
+          bayCustomerGroup.lookAt(0, 0.25, -4);
+        }
+      }
+
+      // Run >500-frame (600-frame) character animation loops on NPCs
+      if (mayaNPC) applyCharacter600FrameRig(mayaNPC, timeSec, 0);
+      if (hanaNPC) applyCharacter600FrameRig(hanaNPC, timeSec, 0);
+      if (bayCustomerGroup) applyCharacter600FrameRig(bayCustomerGroup, timeSec, customerMoveNorm);
+
+      // Pulse unfixed 3D car part orbs
+      bayPartMeshes.forEach(({ part, mesh }, i) => {
+        if (!part.fixed) {
+          mesh.scale.setScalar(1 + Math.sin(t * 4 + i) * 0.18);
+        }
+      });
+
+      // Player Movement (PC Keyboard + Virtual Joystick) across 1000m x 1000m world (-492m..+492m)
+      if (playerGroup) {
+        if (Game.isPlaying) {
+          if (keysDown['KeyQ']) cameraYaw += dt * 1.8;
+          if (keysDown['KeyE'] && !currentInteractTarget) cameraYaw -= dt * 1.8;
+
+          let moveX = joyInput.x;
+          let moveZ = joyInput.z;
+          if (keysDown['KeyW'] || keysDown['ArrowUp']) moveZ -= 1;
+          if (keysDown['KeyS'] || keysDown['ArrowDown']) moveZ += 1;
+          if (keysDown['KeyA'] || keysDown['ArrowLeft']) moveX -= 1;
+          if (keysDown['KeyD'] || keysDown['ArrowRight']) moveX += 1;
+
+          const inputLen = Math.hypot(moveX, moveZ);
+          let moveNorm = 0;
+          if (inputLen > 0.05) {
+            const normX = moveX / Math.max(1, inputLen);
+            const normZ = moveZ / Math.max(1, inputLen);
+            moveNorm = Math.min(1, inputLen);
+
+            const sinY = Math.sin(cameraYaw);
+            const cosY = Math.cos(cameraYaw);
+            const worldDX = normX * cosY + normZ * sinY;
+            const worldDZ = -normX * sinY + normZ * cosY;
+
+            const sprint = (keysDown['ShiftLeft'] || keysDown['ShiftRight']) ? 2.2 : 1.0;
+            const speed = 11.5 * sprint;
+
+            playerGroup.position.x = Math.max(-492, Math.min(492, playerGroup.position.x + worldDX * speed * dt));
+            playerGroup.position.z = Math.max(-492, Math.min(492, playerGroup.position.z + worldDZ * speed * dt));
+
+            const targetAngle = Math.atan2(worldDX, worldDZ);
+            playerGroup.rotation.y = targetAngle;
+          }
+
+          // Jump & Gravity + 600-frame rig evaluation
+          let groundY = 0.25;
+          if (playerGroup.position.x > 315 && playerGroup.position.x < 390 && playerGroup.position.z > 315 && playerGroup.position.z < 390) {
+            groundY = 0.34;
+          }
+          if (!isGrounded) {
+            playerGroup.position.y += playerVelY * dt;
+            playerVelY -= 19.5 * dt;
+            if (playerGroup.position.y <= groundY) {
+              playerGroup.position.y = groundY;
+              playerVelY = 0;
+              isGrounded = true;
+            }
+          } else {
+            applyCharacter600FrameRig(playerGroup, timeSec, moveNorm);
+            playerGroup.position.y = groundY + (playerGroup.userData.bodyBob || 0);
+          }
+
+          // Cow follows player during Cow Sneak Mission
+          if (Game.cowFollowing && cowGroup) {
+            const toPlayer = new THREE.Vector3().subVectors(playerGroup.position, cowGroup.position);
+            if (toPlayer.length() > 2.8) {
+              toPlayer.normalize();
+              cowGroup.position.addScaledVector(toPlayer, dt * 11.5);
+              cowGroup.lookAt(playerGroup.position.x, cowGroup.position.y, playerGroup.position.z);
+            }
+          }
+
+          // Camera Follow or Overhead Mode
+          if (Settings.cameraMode === 'overhead') {
+            camera.position.lerp(new THREE.Vector3(playerGroup.position.x, 22, playerGroup.position.z + 16), 0.12);
+            camera.lookAt(playerGroup.position.x, 0.8, playerGroup.position.z);
+          } else {
+            const camDist = 9.5;
+            const camHeight = 5.4;
+            const desiredX = playerGroup.position.x + Math.sin(cameraYaw) * camDist;
+            const desiredZ = playerGroup.position.z + Math.cos(cameraYaw) * camDist;
+            camera.position.lerp(new THREE.Vector3(desiredX, playerGroup.position.y + camHeight, desiredZ), 0.14);
+            camera.lookAt(playerGroup.position.x, playerGroup.position.y + 1.3, playerGroup.position.z);
+          }
+
+          checkNearbyInteractables();
+          updateHUD();
+          drawMiniMap();
+        } else {
+          // Gentle scenic orbit on Home Screen
+          cameraYaw += dt * 0.18;
+          camera.position.set(Math.sin(cameraYaw) * 24, 13, Math.cos(cameraYaw) * 24);
+          camera.lookAt(0, 1.5, -2);
+        }
+      }
+
+      // Update 3D Sparkle Particles
+      for (let i = sparkles.length - 1; i >= 0; i--) {
+        const s = sparkles[i];
+        s.life -= dt * 1.4;
+        if (s.life <= 0) {
+          scene.remove(s.mesh);
+          sparkles.splice(i, 1);
+        } else {
+          s.vel.y -= 8 * dt;
+          s.mesh.position.addScaledVector(s.vel, dt);
+          s.mesh.scale.setScalar(Math.max(0.01, s.life));
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    /**
+     * =========================================================================
+     * 10. LIVE 3D CHARACTER EDITOR PREVIEW
+     * =========================================================================
+     */
+    const charCanvas = document.getElementById('char-preview-canvas');
+    let charScene, charCamera, charRenderer, charMesh;
+    let charAngle = 0.4;
+    let charDragging = false;
+    let charPrevX = 0;
+
+    function initCharEditor3D() {
+      charScene = new THREE.Scene();
+      charCamera = new THREE.PerspectiveCamera(42, 1.3, 0.1, 30);
+      charCamera.position.set(0, 1.3, 3.3);
+      charCamera.lookAt(0, 1.0, 0);
+
+      charRenderer = new THREE.WebGLRenderer({ canvas: charCanvas, antialias: true, alpha: true });
+      const dir = new THREE.DirectionalLight(0xffffff, 1.35);
+      dir.position.set(3, 5, 4);
+      charScene.add(dir);
+      charScene.add(new THREE.AmbientLight(0xffffff, 0.85));
+
+      rebuildCharPreview();
+      animateCharEditor();
+    }
+
+    function rebuildCharPreview() {
+      if (!charScene) return;
+      if (charMesh) charScene.remove(charMesh);
+      charMesh = createCartoonHuman3D(
+        new THREE.Color(RayLook.outfitColor).getHex(),
+        new THREE.Color(RayLook.hairColor).getHex(),
+        new THREE.Color(RayLook.scarfColor).getHex(),
+        new THREE.Color(RayLook.skinColor).getHex()
+      );
+      charMesh.position.set(0, 0.12, 0);
+      charScene.add(charMesh);
+    }
+
+    function resizeCharPreview() {
+      if (!charRenderer || !charCamera || !charCanvas) return;
+      const w = charCanvas.clientWidth || 280;
+      const h = charCanvas.clientHeight || 220;
+      charCamera.aspect = w / h;
+      charCamera.updateProjectionMatrix();
+      charRenderer.setSize(w, h);
+    }
+
+    charCanvas.addEventListener('pointerdown', (e) => {
+      charDragging = true;
+      charPrevX = e.clientX;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!charDragging) return;
+      charAngle += (e.clientX - charPrevX) * 0.015;
+      charPrevX = e.clientX;
+    });
+    window.addEventListener('pointerup', () => {
+      charDragging = false;
+    });
+
+    function animateCharEditor() {
+      requestAnimationFrame(animateCharEditor);
+      if (!charRenderer || !charScene || !charCamera) return;
+      if (!charDragging) charAngle += 0.012;
+      if (charMesh) {
+        charMesh.rotation.y = charAngle;
+        applyCharacter600FrameRig(charMesh, performance.now() * 0.001, 0.35);
+      }
+      charRenderer.render(charScene, charCamera);
+    }
+
+    // Boot Application
+    window.onload = function () {
+      initWorld3D();
+      initCharEditor3D();
+      animateWorld();
+      openScreen('home-screen');
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reze Roblox 3D Avatar</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9fc5df;color:#fff;font-family:Arial,Helvetica,sans-serif}
+#stage{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+.panel{position:fixed;z-index:3;top:16px;left:16px;width:280px;padding:16px;border:1px solid #ffffff35;border-radius:16px;background:rgba(15,23,42,.88);backdrop-filter:blur(12px);box-shadow:0 15px 45px #17203355}
+h1{font-size:19px;margin:0 0 5px}.sub{font-size:11px;color:#cbd5e1;line-height:1.5;margin-bottom:14px}
+label{display:flex;justify-content:space-between;font-size:12px;margin:12px 0 6px;color:#e5e7eb}
+select,input{width:100%;accent-color:#bd91ff}select,button{padding:8px 10px;border:1px solid #ffffff30;border-radius:9px;background:#ffffff12;color:white;font-size:12px}select option{background:#172033}button{cursor:pointer}.row{display:flex;gap:7px;flex-wrap:wrap}.row button{flex:1}
+.status{font-size:11px;color:#d8c8ff;margin-top:10px;min-height:15px}
+#fatal{display:none;position:fixed;z-index:10;inset:auto 16px 16px 16px;padding:14px;background:#541b2b;color:#fff;border:1px solid #ff9aaa;border-radius:12px;font:13px/1.5 monospace;white-space:pre-wrap}
+.hint{position:fixed;right:16px;bottom:16px;padding:9px 12px;border-radius:10px;background:#101827cc;font-size:11px;color:#e5e7eb}
+@media(max-width:600px){.panel{top:8px;left:8px;width:245px;padding:12px}.hint{right:8px;bottom:8px}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div class="panel">
+  <h1>Reze · Roblox Avatar</h1>
+  <div class="sub">A 3D, Roblox-inspired Reze fan avatar. Rounded high-segment meshes, layered purple hair, detailed face and smooth looping animation.</div>
+  <label><span>Animation</span><span id="animName">Idle</span></label>
+  <select id="animation"><option value="idle">Idle / breathing</option><option value="walk">Walk loop</option><option value="wave">Wave loop</option><option value="dance">Dance loop</option></select>
+  <label><span>Facial expression</span><span id="faceName">Auto</span></label>
+  <input id="face" type="range" min="0" max="4" step="1" value="0">
+  <label><span>Animation speed</span><span id="speedName">1.0×</span></label>
+  <input id="speed" type="range" min=".2" max="2" step=".1" value="1">
+  <div class="row" style="margin-top:12px"><button id="rotate">Rotation: ON</button><button id="cycle">Face cycle: ON</button><button id="reset">Reset view</button></div>
+  <div class="status" id="status">Loading 3D scene…</div>
+  <div class="sub" style="margin:8px 0 0">Drag to rotate · Wheel to zoom · Touch supported. Requires internet for Three.js.</div>
+</div>
+<div class="hint">High-detail 3D · Smooth continuous loops</div>
+<div id="fatal"></div>
+<script type="module">
+const fatal = document.getElementById('fatal');
+window.addEventListener('error', e => { fatal.style.display='block'; fatal.textContent='3D error: '+(e.message||'Unknown error'); });
+window.addEventListener('unhandledrejection', e => { fatal.style.display='block'; fatal.textContent='3D loading error: '+(e.reason?.message||e.reason||'Unknown error'); });
+try {
+  const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+  const stage=document.getElementById('stage');
+  const scene=new THREE.Scene();
+  scene.background=new THREE.Color(0xa9cbe3);
+  scene.fog=new THREE.Fog(0xa9cbe3,13,28);
+  const camera=new THREE.PerspectiveCamera(34,innerWidth/innerHeight,.1,100);
+  camera.position.set(0,2.8,8.7);
+  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.15;
+  stage.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight(0xeaf6ff,0x5a5368,2.1));
+  const key=new THREE.DirectionalLight(0xfff0e5,3.2);
+  key.position.set(-4,8,6);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+  key.shadow.camera.left=-7;key.shadow.camera.right=7;key.shadow.camera.top=8;key.shadow.camera.bottom=-5;scene.add(key);
+  const rim=new THREE.DirectionalLight(0x9d86ff,2.1);rim.position.set(4,4,-5);scene.add(rim);
+  const fill=new THREE.PointLight(0xffffff,20,14);fill.position.set(3,3,4);scene.add(fill);
+
+  const material=(color,rough=.65,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+  const mats={
+    skin:material(0xf1c5aa,.8),skinLight:material(0xffddca,.75),skinDark:material(0xd99c89,.8),
+    hair:material(0x432967,.48),hair2:material(0x65458b,.45),hair3:material(0x7959a0,.43),
+    shirt:material(0xf8f5f1,.82),tie:material(0x252838,.58),skirt:material(0x292b3d,.72),
+    sock:material(0xf0edf3,.75),shoe:material(0x211e2a,.42),black:material(0x1b1d28,.5),
+    eye:material(0xfffcf8,.25),iris:material(0x55a5a6,.25),pupil:material(0x172331,.2),
+    mouth:material(0x9a4d5b,.55),blush:material(0xe9989b,.8),gold:material(0xd4b48d,.3,.4)
+  };
+  const avatar=new THREE.Group();scene.add(avatar);
+  const rig=new THREE.Group();avatar.add(rig);
+  function add(parent,geo,mat,pos=[0,0,0],name=''){
+    const o=new THREE.Mesh(geo,mat);o.position.set(...pos);o.name=name;o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;
+  }
+  function sphere(parent,name,pos,scale,mat,seg=64,rings=48){
+    const o=add(parent,new THREE.SphereGeometry(1,seg,rings),mat,pos,name);o.scale.set(...scale);return o;
+  }
+  function rounded(parent,name,pos,size,mat,r=.04,segments=6){
+    // RoundedBoxGeometry is created locally from a beveled box for broad browser compatibility.
+    const shape=new THREE.Shape();
+    const w=size[0],h=size[1],d=size[2];
+    const x=-w/2,y=-h/2,rr=Math.min(r,w/3,h/3);
+    shape.moveTo(x+rr,y);shape.lineTo(x+w-rr,y);shape.quadraticCurveTo(x+w,y,x+w,y+rr);
+    shape.lineTo(x+w,y+h-rr);shape.quadraticCurveTo(x+w,y+h,x+w-rr,y+h);
+    shape.lineTo(x+rr,y+h);shape.quadraticCurveTo(x,y+h,x,y+h-rr);
+    shape.lineTo(x,y+rr);shape.quadraticCurveTo(x,y,x+rr,y);
+    const geo=new THREE.ExtrudeGeometry(shape,{depth:d,bevelEnabled:true,bevelSegments:segments,steps:1,bevelSize:rr*.35,bevelThickness:rr*.35,curveSegments:segments});
+    geo.center();return add(parent,geo,mat,pos,name);
+  }
+  function tube(parent,name,pts,r,mat,radial=12,steps=40){
+    const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));
+    return add(parent,new THREE.TubeGeometry(curve,steps,r,radial,false),mat,[0,0,0],name);
+  }
+
+  // Torso and outfit
+  rounded(rig,'shirt torso',[0,2.45,0],[.94,1.02,.48],mats.shirt,.09,8);
+  rounded(rig,'waist band',[0,1.92,0],[.76,.17,.42],mats.black,.04,7);
+  rounded(rig,'collar',[0,2.98,.25],[.52,.13,.07],mats.shirt,.035,7);
+  const cl=rounded(rig,'left collar',[-.15,2.91,.29],[.22,.22,.06],mats.shirt,.025,6);cl.rotation.z=-.27;
+  const cr=rounded(rig,'right collar',[.15,2.91,.29],[.22,.22,.06],mats.shirt,.025,6);cr.rotation.z=.27;
+  rounded(rig,'tie knot',[0,2.85,.33],[.13,.13,.06],mats.tie,.025,7);
+  const tie=add(rig,new THREE.ConeGeometry(.105,.47,16,4),mats.tie,[0,2.6,.33],'tie');tie.rotation.z=Math.PI;
+  add(rig,new THREE.CylinderGeometry(.39,.65,.61,64,8,true),mats.skirt,[0,1.59,0],'skirt');
+  for(let i=0;i<16;i++){const a=i*Math.PI*2/16,x=Math.sin(a),z=Math.cos(a);tube(rig,'skirt pleat seam',[[x*.39,1.87,z*.24],[x*.49,1.58,z*.3],[x*.64,1.3,z*.39]],.007,material(0x4a4b60),6,18);}
+
+  const legPivots=[],armPivots=[];
+  for(const s of [-1,1]){
+    const leg=new THREE.Group();leg.position.set(s*.22,1.15,0);rig.add(leg);
+    rounded(leg,'upper leg',[0,-.22,0],[.25,.47,.27],mats.skin,.065,8);
+    rounded(leg,'sock top',[0,-.52,.01],[.27,.27,.29],mats.sock,.05,8);
+    rounded(leg,'sock lower',[0,-.73,.01],[.24,.24,.26],mats.sock,.05,8);
+    rounded(leg,'shoe',[0,-.91,.12],[.34,.19,.47],mats.shoe,.065,9);
+    rounded(leg,'shoe sole',[0,-1.015,.13],[.35,.055,.48],mats.black,.02,7);
+    legPivots.push(leg);
+
+    const arm=new THREE.Group();arm.position.set(s*.53,2.85,0);rig.add(arm);
+    sphere(arm,'shoulder',[0,-.12,0],[.16,.17,.17],mats.shirt,48,36);
+    rounded(arm,'sleeve',[0,-.36,0],[.25,.44,.29],mats.shirt,.07,8);
+    rounded(arm,'cuff',[0,-.59,0],[.22,.09,.25],mats.shirt,.03,7);
+    rounded(arm,'forearm',[0,-.78,.015],[.17,.34,.19],mats.skin,.065,8);
+    rounded(arm,'palm',[0,-.99,.035],[.19,.16,.2],mats.skin,.06,8);
+    for(let f=0;f<4;f++)rounded(arm,'finger',[ -.06+f*.04,-1.095,.065],[.035,.085,.045],mats.skin,.018,5);
+    armPivots.push(arm);
+  }
+
+  // Neck and smooth high-resolution head
+  rounded(rig,'neck',[0,3.14,0],[.22,.22,.22],mats.skin,.07,8);
+  const head=new THREE.Group();head.position.set(0,3.28,0);rig.add(head);
+  sphere(head,'face',[0,.43,0],[.46,.51,.39],mats.skin,96,72);
+  sphere(head,'left cheek',[-.25,.28,.12],[.22,.22,.27],mats.skin,64,48);
+  sphere(head,'right cheek',[.25,.28,.12],[.22,.22,.27],mats.skin,64,48);
+  for(const s of [-1,1])sphere(head,'ear',[s*.45,.39,0],[.105,.15,.105],mats.skin,48,36);
+  sphere(head,'hair cap',[0,.84,-.04],[.51,.35,.46],mats.hair,96,72);
+  sphere(head,'back hair',[0,.3,-.31],[.48,.65,.29],mats.hair,80,64);
+  for(const s of [-1,1]){
+    sphere(head,'side hair',[s*.405,.28,-.01],[.17,.57,.22],mats.hair2,64,48);
+    tube(head,'long hair lock',[[s*.39,.58,-.04],[s*.47,.25,-.04],[s*.44,-.08,-.02],[s*.38,-.35,-.08]],.105,mats.hair2,16,56);
+    tube(head,'face framing hair',[[s*.34,.72,.27],[s*.43,.47,.29],[s*.39,.18,.29],[s*.34,-.05,.23]],.075,mats.hair3,16,48);
+  }
+  for(let i=0;i<7;i++){
+    const x=-.36+i*.12,lean=(i-3)*.035;
+    tube(head,'layered fringe',[[x-.06,.91,.27],[x+lean,.77,.39],[x+lean*1.4,.54,.405],[x+lean*1.8,.42,.39]],.083,i%2?mats.hair2:mats.hair3,14,44);
+  }
+  sphere(head,'hair bun',[0,1.08,-.34],[.21,.2,.21],mats.hair2,64,48);
+  const band=add(head,new THREE.TorusGeometry(.16,.022,12,48),mats.gold,[0,1.08,-.34],'hair band');band.rotation.x=Math.PI/2;
+  rounded(head,'black choker',[0,.025,.36],[.43,.075,.065],mats.black,.025,8);
+  sphere(head,'choker charm',[0,-.02,.405],[.035,.04,.018],mats.gold,32,24);
+
+  // Expressive eyes with iris, pupils and highlights
+  const eyeMeshes=[],brows=[];
+  for(const s of [-1,1]){
+    const x=s*.185;
+    eyeMeshes.push(sphere(head,'eye white',[x,.47,.345],[.112,.135,.055],mats.eye,64,48));
+    sphere(head,'iris ring',[x,.465,.394],[.071,.09,.03],mats.hair,56,40);
+    eyeMeshes.push(sphere(head,'iris',[x,.465,.415],[.06,.079,.022],mats.iris,64,48));
+    eyeMeshes.push(sphere(head,'pupil',[x,.46,.433],[.032,.053,.014],mats.pupil,48,36));
+    eyeMeshes.push(sphere(head,'eye shine',[x-.022,.50,.448],[.019,.024,.009],mats.shine,32,24));
+    tube(head,'eyelashes',[[x-.12,.54,.39],[x-.07,.59,.405],[x,.605,.41],[x+.07,.59,.405],[x+.12,.54,.39]],.014,mats.hair,8,32);
+    brows.push(tube(head,'eyebrow',[[x-.09,.66,.36],[x,.69,.38],[x+.09,.66,.36]],.018,mats.hair,8,24));
+    sphere(head,'cheek blush',[s*.29,.25,.325],[.08,.035,.012],mats.blush,40,28);
+  }
+  sphere(head,'nose',[0,.32,.39],[.028,.047,.024],mats.skinDark,40,28);
+  const mouth=sphere(head,'mouth',[0,.14,.378],[.065,.018,.016],mats.mouth,40,28);
+  const smile=tube(head,'smile',[[-.09,.145,.38],[-.045,.12,.39],[0,.115,.395],[.045,.12,.39],[.09,.145,.38]],.009,mats.mouth,8,32);
+
+  // Ground and avatar display base
+  const floor=add(scene,new THREE.PlaneGeometry(200,200),material(0x9abbd1,.95),[0,-.02,0],'floor');floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;
+  add(scene,new THREE.CylinderGeometry(1.65,1.72,.18,96),material(0x35445e,.5,.12),[0,.07,0],'display base');
+  add(scene,new THREE.CylinderGeometry(1.6,1.6,.025,96),material(0x8978b7,.42,.2),[0,.17,0],'base top');
+  const ring=add(scene,new THREE.TorusGeometry(1.49,.018,12,128),mats.gold,[0,.19,0],'base ring');ring.rotation.x=Math.PI/2;
+
+  // Continuous periodic motion. Each loop returns to its starting pose with no snap.
+  const $=id=>document.getElementById(id);
+  let mode='idle',speed=1,autoRotate=true,autoFace=true,t=0,manualFace=0;
+  const labels=['Auto','Neutral','Happy','Surprised','Serious'];
+  const poses=[
+    {open:.018,width:.065,smile:0,eye:1,brow:0},
+    {open:.018,width:.065,smile:0,eye:1,brow:0},
+    {open:.02,width:.075,smile:1,eye:1.03,brow:.012},
+    {open:.065,width:.05,smile:0,eye:1.12,brow:.04},
+    {open:.012,width:.06,smile:0,eye:.91,brow:-.025}
+  ];
+  let face={open:.018,width:.065,smile:0,eye:1,brow:0};
+  const damp=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt));
+  const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+  function blinkAt(time,center,duration){let d=Math.abs(time-center);d=Math.min(d,3.6-d);return 1-smooth(d/duration)}
+  $('animation').onchange=e=>{mode=e.target.value;$('animName').textContent=e.target.selectedOptions[0].text};
+  $('face').oninput=e=>{manualFace=+e.target.value;autoFace=false;$('cycle').textContent='Face cycle: OFF'};
+  $('speed').oninput=e=>{speed=+e.target.value;$('speedName').textContent=speed.toFixed(1)+'×'};
+  $('rotate').onclick=()=>{autoRotate=!autoRotate;$('rotate').textContent='Rotation: '+(autoRotate?'ON':'OFF')};
+  $('cycle').onclick=()=>{autoFace=!autoFace;$('cycle').textContent='Face cycle: '+(autoFace?'ON':'OFF')};
+  $('reset').onclick=()=>{avatar.rotation.set(0,0,0);camera.position.set(0,2.8,8.7);camera.lookAt(0,2.0,0)};
+  function update(dt){
+    t+=dt*speed;
+    const idx=autoFace?1+(Math.floor(t/3.1)%4):manualFace;
+    $('faceName').textContent=autoFace?'Auto':labels[idx];
+    const p=poses[idx];for(const k in face)face[k]=damp(face[k],p[k],9,dt);
+    const blink=Math.max(blinkAt(t%3.6,.17,.10),blinkAt(t%3.6,1.9,.08));
+    for(const o of eyeMeshes){const base=o.userData.baseScaleY??o.scale.y;o.userData.baseScaleY=base;o.scale.y=base*face.eye*(1-.94*blink)}
+    mouth.scale.set(face.width,Math.max(.006,face.open),.016);
+    smile.visible=face.smile>.55;
+    head.rotation.x=.012*Math.sin(t*1.1);head.rotation.y=.035*Math.sin(t*.72);
+    const period=mode==='walk'?1.35:mode==='dance'?2.8:mode==='wave'?2.4:4.4;
+    const phase=t*2*Math.PI/period,s=Math.sin(phase),c=Math.cos(phase);
+    const walking=mode==='walk',dancing=mode==='dance',waving=mode==='wave';
+    rig.position.y=.025*Math.sin(t*2*Math.PI/2.2)+(walking?.045*(1-Math.cos(phase*2))*.5:0);
+    rig.rotation.z=dancing?.065*s:.012*Math.sin(t*.9);
+    armPivots[0].rotation.x=walking?.65*s:(dancing?.65*s:(waving?-.45+.2*Math.sin(phase):.035*Math.sin(t*.8)));
+    armPivots[1].rotation.x=walking?-.65*s:(dancing?-.65*s:.035*Math.sin(t*.8+1));
+    armPivots[0].rotation.z=waving?.45+.12*Math.sin(phase):(dancing?.18*c:0);
+    armPivots[1].rotation.z=dancing?-.18*c:0;
+    legPivots[0].rotation.x=walking?.62*s:(dancing?.22*s:0);
+    legPivots[1].rotation.x=walking?-.62*s:(dancing?-.22*s:0);
+    if(autoRotate)avatar.rotation.y+=dt*.23;
+  }
+  let last=performance.now();
+  function render(now){requestAnimationFrame(render);const dt=Math.min((now-last)/1000,.04);last=now;update(dt);renderer.render(scene,camera)}
+  camera.lookAt(0,2,0);requestAnimationFrame(render);
+  let drag=false,px=0,py=0;
+  renderer.domElement.addEventListener('pointerdown',e=>{drag=true;px=e.clientX;py=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
+  renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;avatar.rotation.y+=(e.clientX-px)*.008;camera.position.y=Math.max(1.8,Math.min(4,camera.position.y+(py-e.clientY)*.006));px=e.clientX;py=e.clientY});
+  renderer.domElement.addEventListener('pointerup',()=>drag=false);
+  renderer.domElement.addEventListener('pointercancel',()=>drag=false);
+  renderer.domElement.addEventListener('wheel',e=>{camera.position.z=Math.max(5.8,Math.min(12,camera.position.z+e.deltaY*.005))},{passive:true});
+  addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+  $('status').textContent='3D avatar loaded — drag to inspect.';
+} catch(err) {
+  fatal.style.display='block';fatal.textContent='Could not start the 3D viewer.\n'+(err?.stack||err);
+  document.getElementById('status').textContent='3D failed to load. Check internet / WebGL.';
+}
+</script>
+</body>
+</html>
